@@ -448,7 +448,26 @@ a { color: inherit; }
 .contact-scene { margin: 0 auto 10px; width: 78%; max-width: 330px; }
 .contact-scene img { width: 100%; height: auto; }
 .contact-title { margin: 0 0 10px; padding-top: .3em; font-family: var(--f-display); font-weight: 700; font-size: 52px; line-height: 1.5; }
-.contact-lines { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 30px 0 34px; }
+.contact-lines { display: flex; flex-direction: column; align-items: center; gap: 22px; margin: 30px 0 34px; }
+
+/* address: pin medallion, town, landmark */
+.contact-addr { display: flex; flex-direction: column; align-items: center; margin: 0; text-align: center; text-decoration: none; color: inherit; }
+.contact-badge {
+  position: relative; display: grid; place-items: center;
+  width: 46px; height: 46px; margin-bottom: 12px; border-radius: 50%;
+  background: var(--ink); color: var(--cream);
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px rgba(138, 90, 50, .55);
+}
+.contact-badge::before, .contact-badge::after {
+  content: ''; position: absolute; top: 50%; width: 34px; height: 1px; background: rgba(138, 90, 50, .5);
+}
+.contact-badge::before { right: calc(100% + 10px); }
+.contact-badge::after { left: calc(100% + 10px); }
+.contact-badge .ic { width: 22px; height: 22px; color: inherit; }
+.addr-main { font-family: var(--f-display); font-weight: 700; font-size: 26px; line-height: 1.5; letter-spacing: .01em; }
+.addr-sub { margin-top: 2px; font-size: 14.5px; line-height: 1.8; color: var(--price); }
+.addr-map { margin-top: 8px; padding-bottom: 1px; font-size: 12.5px; color: var(--price); border-bottom: 1px solid rgba(138, 90, 50, .45); }
+a.contact-addr:hover .addr-map { border-color: currentColor; }
 .contact-line { display: inline-flex; align-items: center; gap: 10px; margin: 0; font-size: 15px; line-height: 1.7; text-decoration: none; }
 a.contact-line { border-bottom: 1px solid transparent; transition: border-color .3s; }
 a.contact-line:hover { border-color: currentColor; }
