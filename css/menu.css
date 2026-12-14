@@ -50,6 +50,50 @@ a { color: inherit; }
 .intro.is-leaving { opacity: 0; pointer-events: none; }
 
 .intro-dark { position: absolute; inset: 0; }
+
+/* ---------- entrance: carved door opens, camera walks through ---------- */
+/* the photo is 736×1430; the stage keeps that ratio and covers the screen,
+   door leaves are placed in % of it (door: x 247–485, y 362–982) */
+.gate { position: absolute; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; display: none; }
+.js .intro.is-gated .gate { display: block; }
+.gate-stage {
+  position: absolute; left: 50%; top: 50%;
+  width: max(100vw, 51.47svh); aspect-ratio: 736 / 1430;
+  transform: translate(-50%, -50%);
+  transform-origin: 49.7% 47%;
+}
+.gate-wall { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.gate-door { position: absolute; left: 33.56%; top: 25.31%; width: 32.34%; height: 43.36%; perspective: 900px; }
+.gate-leaf { position: absolute; top: 0; width: 50%; height: 100%; max-width: none; backface-visibility: hidden; }
+.gate-leaf--l { left: 0; transform-origin: left center; }
+.gate-leaf--r { right: 0; transform-origin: right center; }
+/* warm light pouring through the opening */
+.gate-glow {
+  position: absolute; left: 33.56%; top: 25.31%; width: 32.34%; height: 43.36%;
+  background: radial-gradient(ellipse 60% 55% at 50% 62%, rgba(255, 214, 150, .55), rgba(255, 190, 120, .12) 55%, transparent 75%);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .js .intro.is-gated .gate-leaf--l { animation: leafL 1.7s .7s cubic-bezier(.55, .05, .3, 1) both; }
+  .js .intro.is-gated .gate-leaf--r { animation: leafR 1.7s .7s cubic-bezier(.55, .05, .3, 1) both; }
+  .js .intro.is-gated .gate-glow { animation: glow 2.4s .8s ease both; }
+  .js .intro.is-gated .gate-stage { animation: walkIn 1.6s 1.9s cubic-bezier(.6, 0, .35, 1) both; }
+  /* everything else waits behind the door (palms already sway there) */
+  .js .intro.is-gated > :not(.gate):not(.intro-dark),
+  .js .intro.is-gated > :not(.gate):not(.intro-dark) *,
+  .js .intro.is-gated .intro-name { animation-play-state: paused !important; }
+}
+@media (prefers-reduced-motion: reduce) { .gate { display: none !important; } }
+
+@keyframes leafL { 0% { transform: none; filter: none; } 100% { transform: rotateY(84deg); filter: brightness(.45); } }
+@keyframes leafR { 0% { transform: none; filter: none; } 100% { transform: rotateY(-84deg); filter: brightness(.45); } }
+@keyframes glow { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: .2; } }
+@keyframes walkIn {
+  0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(4.2); opacity: 0; }
+}
 .palms {
   position: absolute;
   inset: -4% 0;

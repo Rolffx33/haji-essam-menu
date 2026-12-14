@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo=' 'sha256-2G8A/1Bckp3D+SYNbirD9MeLorlVHKYZufwLtlDMK9g='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo=' 'sha256-zuiIk6ihpYuRSdB9bnC9pg2wsx9JFG4A6y4pRKrC9Sc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>document.documentElement.classList.add('js')</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -17,7 +17,17 @@
 </head>
 <body class="menu has-intro">
 
-<div class="intro" id="intro" aria-label="اختر نوع المنيو">
+<div class="intro is-gated" id="intro" aria-label="اختر نوع المنيو">
+  <div class="gate" aria-hidden="true">
+    <div class="gate-stage">
+      <div class="gate-glow"></div>
+      <img class="gate-wall" src="img/menu/gate-wall.webp" alt="" fetchpriority="high" decoding="async">
+      <div class="gate-door">
+        <img class="gate-leaf gate-leaf--l" src="img/menu/gate-leaf-l.webp" alt="" decoding="async">
+        <img class="gate-leaf gate-leaf--r" src="img/menu/gate-leaf-r.webp" alt="" decoding="async">
+      </div>
+    </div>
+  </div>
   <div class="intro-dark" aria-hidden="true">
     <svg class="palms" viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
   <g class="palms-back">
@@ -61,7 +71,7 @@
     </a>
   </div>
 </div>
-<script>try{if(sessionStorage.getItem('introSeen')==='1')document.getElementById('intro').classList.add('is-skip')}catch(e){}</script>
+<script>try{if(sessionStorage.getItem('introSeen')==='1'){var i=document.getElementById('intro');i.classList.add('is-skip');i.classList.remove('is-gated')}}catch(e){}</script>
 
 <nav class="catbar" aria-label="أقسام المنيو">
   <div class="catbar-inner">

@@ -24,11 +24,22 @@
   if (intro && !intro.classList.contains('is-done')) {
     let seen = false;
     try { seen = sessionStorage.getItem('introSeen') === '1'; sessionStorage.setItem('introSeen', '1'); } catch {}
-    if (seen) intro.classList.add('is-skip');
+    if (seen) { intro.classList.add('is-skip'); intro.classList.remove('is-gated'); }
+
+    // the entrance door: when the camera is through, let the palms scene play on
+    const gate = intro.querySelector('.gate');
+    const endGate = () => intro.classList.remove('is-gated');
+    if (intro.classList.contains('is-gated')) {
+      if (reduced) endGate();
+      else {
+        setTimeout(endGate, 3500);
+        if (gate) gate.addEventListener('animationend', (e) => { if (e.target.classList.contains('gate-stage')) endGate(); });
+      }
+    }
 
     // a tap during the animation jumps straight to the choice
     intro.addEventListener('pointerdown', (e) => {
-      if (!intro.classList.contains('is-skip') && !e.target.closest('.choice')) intro.classList.add('is-skip');
+      if (!intro.classList.contains('is-skip') && !e.target.closest('.choice')) { intro.classList.add('is-skip'); intro.classList.remove('is-gated'); }
     });
 
     intro.addEventListener('click', (e) => {
