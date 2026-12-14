@@ -32,7 +32,7 @@
     if (intro.classList.contains('is-gated')) {
       if (reduced) endGate();
       else {
-        setTimeout(endGate, 3500);
+        setTimeout(endGate, 4400);
         if (gate) gate.addEventListener('animationend', (e) => { if (e.target.classList.contains('gate-stage')) endGate(); });
       }
     }
