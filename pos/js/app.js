@@ -17,6 +17,8 @@ const S = {
   archiveDay: dayKey(),
   archiveTab: 'day',
   sheetOpen: false,
+  selecting: false,
+  selected: new Set(),
 };
 
 const emptyTakeaway = () => ({ lines: [], phone: '', due: 'now', dueAt: '', fulfil: 'pickup', address: '', debt: false, debtName: '', debtPhone: '', note: '' });
@@ -131,7 +133,7 @@ function goBack() {
   const r = route();
   if (r.name === 'hall' && r.table) go('#/hall'); else go('#/home');
 }
-window.addEventListener('hashchange', () => { closeModal(); S.sheetOpen = false; render(); });
+window.addEventListener('hashchange', () => { closeModal(); S.sheetOpen = false; S.selecting = false; S.selected.clear(); render(); });
 
 function render() {
   if (!store.isUnlocked()) return;
@@ -181,13 +183,14 @@ function viewHome() {
   store.ordersByDay(dayKey()).then((orders) => {
     const st = computeStats(orders);
     stats.replaceChildren(
-      statTile('مبيعات اليوم', money(st.total), true),
-      statTile('عدد الطلبات', num(st.count)),
-      statTile('ديون اليوم', money(st.debt)),
+      statTile('مبيعات اليوم', money(st.total), true, I.chart),
+      statTile('عدد الطلبات', num(st.count), false, I.receipt),
+      statTile('ديون اليوم', money(st.debt), false, I.debt),
       h('a.stat.link', { href: '#/archive' }, h('span', { html: I.archive }), h('b', { text: 'الأرشيف' })));
   });
 }
-const statTile = (label, value, gold) => h('div.stat' + (gold ? '.gold' : ''), null, h('span', { text: label }), h('b', { text: value }));
+const statTile = (label, value, gold, icon) => h('div.stat' + (gold ? '.gold' : ''), null,
+  icon ? h('i.stat-ic', { html: icon }) : null, h('span', { text: label }), h('b', { text: value }));
 
 /* ============================================================
    tables
@@ -511,9 +514,20 @@ function modeTag(o) {
   return h('span.tag.tk', null, h('span', { html: o.fulfil === 'delivery' ? I.delivery : I.pickup }), o.fulfil === 'delivery' ? 'سفري · دلفري' : 'سفري · استلام');
 }
 
+const canMarkDebt = (o) => !o.debt && !o.canceled;
+
 function orderCard(o, onChange) {
-  return h('button.order-card' + (o.canceled ? '.canceled' : ''), { onclick: () => orderModal(o, onChange) },
-    h('span.oc-no', { text: `#${o.no}` }),
+  const sel = S.selecting;
+  const picked = S.selected.has(o.id);
+  const onclick = () => {
+    if (!sel) return orderModal(o, onChange);
+    if (!canMarkDebt(o)) return toast(o.canceled ? 'الطلب ملغى' : 'هذا الطلب مسجّل كدين مسبقاً', 'err');
+    if (picked) S.selected.delete(o.id); else S.selected.add(o.id);
+    onChange();
+  };
+  return h('button.order-card' + (o.canceled ? '.canceled' : '') + (sel ? '.selectable' : '') + (picked ? '.picked' : '') + (sel && !canMarkDebt(o) ? '.locked' : ''), { onclick },
+    sel ? h('span.oc-check', { html: picked ? I.check : '' }) : null,
+    h('span.oc-no', null, h('span', { html: I.receipt }), h('b', { text: o.no })),
     h('span.oc-body', null,
       h('span.oc-top', null, modeTag(o), h('span.muted', { text: fmtTime(o.createdAt) }),
         o.debt ? h('span.tag.debt' + (o.debt.paid ? '.paid' : ''), { text: o.debt.paid ? 'دين مسدد' : `دين · ${o.debt.name}` }) : null,
@@ -555,6 +569,12 @@ function orderModal(o, onChange) {
           await upd((x) => { x.debt.paid = true; x.debt.paidAt = Date.now(); }, 'سُجّل تسديد الدين');
         }
       } }, h('span', { html: I.check }), 'تم تسديد الدين') : null,
+      canMarkDebt(o) ? h('button.btn.ghost', { onclick: () => debtForm([o], onChange) }, h('span', { html: I.debt }), 'تسجيل الطلب كدين') : null,
+      o.debt && !o.debt.paid && !o.canceled ? h('button.btn.ghost', { onclick: async () => {
+        if (await confirmBox('إزالة الدين؟', 'يعود الطلب طلباً عادياً مدفوعاً.', 'إزالة الدين', true)) {
+          await upd((x) => { delete x.debt; }, 'أُزيل الدين عن الطلب');
+        }
+      } }, h('span', { html: I.close }), 'إزالة علامة الدين') : null,
       !o.canceled ? h('button.btn.ghost.danger-text', { onclick: async () => {
         if (await confirmBox('إلغاء الطلب؟', 'يبقى الطلب في الأرشيف مع علامة «ملغى» ولا يدخل في مبيعات اليوم.', 'إلغاء الطلب', true)) {
           await upd((x) => { x.canceled = true; if (x.debt) x.debt.paid = true; }, 'أُلغي الطلب');
@@ -562,11 +582,42 @@ function orderModal(o, onChange) {
       } }, h('span', { html: I.cancel }), 'إلغاء الطلب') : null)));
 }
 
+// mark one or more archived orders as debt (customer took the order and pays later)
+function debtForm(orders, onDone) {
+  const total = orders.reduce((a, o) => a + o.total, 0);
+  const firstPhone = (orders.find((o) => o.customer && o.customer.phone) || {}).customer?.phone || '';
+  const name = h('input', { type: 'text', maxlength: 60, placeholder: 'اسم الزبون', autofocus: true });
+  const phone = h('input', { type: 'tel', inputmode: 'tel', maxlength: 20, placeholder: 'رقم الهاتف (اختياري)', value: firstPhone });
+  const lab = (t, ic, el) => h('label.field', null, h('span.f-ic', { html: ic }), el);
+  modal(h('div.form', null,
+    h('span.big-ic.debt-big', { html: I.debt }),
+    h('h3', { text: orders.length > 1 ? `تسجيل ${orders.length} طلبات كدين` : `تسجيل الطلب #${orders[0].no} كدين` }),
+    h('div.debt-sum', null,
+      orders.map((o) => h('span.tag', null, h('span', { html: I.receipt }), `${o.no}`)),
+      h('b', { text: money(total) })),
+    lab('الاسم', I.user, name), lab('الهاتف', I.phone, phone),
+    h('p.muted.small', { text: `تاريخ الدين: ${fmtDate(Date.now())}` }),
+    h('button.btn.gold.wide', { onclick: async () => {
+      const n = cleanText(name.value, 60);
+      if (!n) { toast('اكتب اسم الزبون', 'err'); name.focus(); return; }
+      const ph = cleanPhone(phone.value);
+      const now = Date.now();
+      for (const o of orders) {
+        o.debt = { name: n, phone: ph, date: now, paid: false, paidAt: null, later: true };
+        await store.putOrder(o);
+      }
+      S.selecting = false; S.selected.clear();
+      closeModal();
+      toast(orders.length > 1 ? `سُجّلت ${orders.length} طلبات كدين على ${n}` : `سُجّل الطلب #${orders[0].no} كدين على ${n}`);
+      onDone && onDone();
+    } }, h('span', { html: I.check }), 'تسجيل الدين')), { cls: 'small' });
+}
+
 function viewArchive() {
   const body = h('div.archive-body');
   const tabs = h('div.cat-tabs', null,
     h('button.cat-tab' + (S.archiveTab === 'day' ? '.on' : ''), { text: 'موجز اليوم', onclick: () => { S.archiveTab = 'day'; render(); } }),
-    h('button.cat-tab' + (S.archiveTab === 'debts' ? '.on' : ''), { text: 'الديون', onclick: () => { S.archiveTab = 'debts'; render(); } }));
+    h('button.cat-tab' + (S.archiveTab === 'debts' ? '.on' : ''), { text: 'الديون', onclick: () => { S.archiveTab = 'debts'; S.selecting = false; S.selected.clear(); render(); } }));
   view.append(h('section.page', null, h('div.page-title', null, h('h2', { text: 'الأرشيف' }), h('span.dash')), tabs, body));
   if (S.archiveTab === 'day') archiveDay(body); else archiveDebts(body);
 }
@@ -585,12 +636,12 @@ async function archiveDay(body) {
   const st = computeStats(orders);
   body.append(
     h('div.stats', null,
-      statTile('إجمالي المبيعات', money(st.total), true),
-      statTile('عدد الطلبات', num(st.count)),
-      statTile(`الصالة · ${st.hallCount}`, money(st.hall)),
-      statTile(`السفري · ${st.takeCount}`, money(st.take)),
-      statTile(`ديون · ${st.debtCount}`, money(st.debt)),
-      statTile('المقبوض نقداً', money(st.total - st.debt))),
+      statTile('إجمالي المبيعات', money(st.total), true, I.chart),
+      statTile('عدد الطلبات', num(st.count), false, I.receipt),
+      statTile(`الصالة · ${st.hallCount} طلب`, money(st.hall), false, I.table),
+      statTile(`السفري · ${st.takeCount} طلب`, money(st.take), false, I.bag),
+      statTile(`ديون · ${st.debtCount} طلب`, money(st.debt), false, I.debt),
+      statTile('المقبوض نقداً', money(st.total - st.debt), false, I.cash)),
     st.items.length ? h('div.card.sold', null,
       h('h4', { text: 'الأصناف المباعة' }),
       st.items.map((it) => h('div.sold-row', null, h('span', { text: it.name }), h('span.muted', { text: `× ${it.qty}` }), h('b', { text: money(it.amount) })))) : null,
@@ -603,8 +654,22 @@ async function archiveDay(body) {
         if (how === 'system') return systemPrint(c);
         try { await printer.printCanvas(c); toast('طُبع موجز اليوم'); } catch { toast('تعذّرت الطباعة', 'err'); }
       } }, h('span', { html: I.print }), 'طباعة موجز اليوم')),
-    h('h4.list-title', { text: orders.length ? `الطلبات (${orders.length})` : 'لا توجد طلبات في هذا اليوم' }),
+    h('div.list-head', null,
+      h('h4.list-title', null, h('span', { html: I.receipt }),
+        orders.length ? 'طلبات اليوم' : 'لا توجد طلبات في هذا اليوم',
+        orders.length ? h('span.count', { text: orders.length }) : null),
+      orders.some(canMarkDebt) ? h('button.btn.sm' + (S.selecting ? '.gold' : '.ghost'), { onclick: () => { S.selecting = !S.selecting; S.selected.clear(); render(); } },
+        h('span', { html: S.selecting ? I.close : I.select }), S.selecting ? 'إنهاء التحديد' : 'تحديد طلبات الدين') : null),
+    S.selecting ? h('p.select-hint', null, h('span', { html: I.debt }), 'اضغط على الطلبات التي أخذها الزبون بالدين، ثم «تسجيل كدين».') : null,
     h('div.order-list', null, orders.map((o) => orderCard(o, render))));
+  if (S.selecting) {
+    const picked = orders.filter((o) => S.selected.has(o.id));
+    body.append(h('div.select-bar', null,
+      h('span.sb-count', { text: picked.length }),
+      h('span.sb-text', null, h('b', { text: picked.length ? `${picked.length} طلب محدد` : 'لم تحدد أي طلب' }), h('small', { text: money(picked.reduce((a, o) => a + o.total, 0)) })),
+      h('button.btn.gold', { disabled: !picked.length, onclick: () => debtForm(picked, render) }, h('span', { html: I.debt }), 'تسجيل كدين'),
+      h('button.btn.ghost', { 'aria-label': 'إلغاء التحديد', html: I.close, onclick: () => { S.selecting = false; S.selected.clear(); render(); } })));
+  }
 }
 
 async function archiveDebts(body) {
@@ -628,7 +693,7 @@ async function archiveDebts(body) {
     list.append(c);
   }
   body.append(
-    h('div.stats', null, statTile('مجموع الديون غير المسددة', money(total), true), statTile('عدد الديون', num(debts.length))),
+    h('div.stats', null, statTile('مجموع الديون غير المسددة', money(total), true, I.debt), statTile('عدد الديون', num(debts.length), false, I.receipt)),
     debts.length ? search : null,
     debts.length ? list : h('div.empty', null, h('span', { html: DIAMOND }), h('p', { text: 'لا توجد ديون غير مسددة' })));
 }

@@ -21,6 +21,11 @@
   --gold2: #B5832F;
   --gold-soft: rgba(217, 168, 82, .14);
   --red: #DB6E58;
+  --paper: #E9DCC4;
+  --ink: #3A1D14;
+  --price: #8A5A32;
+  --sadu-v: url(../img/sadu-band.webp);
+  --sadu-h: url(../img/sadu-band-h.webp);
   --green: #8DBA83;
   --r: 16px;
   --shadow: 0 18px 50px rgba(0, 0, 0, .45);
@@ -464,3 +469,118 @@ input.time { height: 44px; border-radius: 13px; border: 1px solid var(--line); b
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+
+/* ============================================================
+   menu look: paper dish cards + Sadu band across the app
+   ============================================================ */
+.paper { background: var(--paper) url(../img/paper.webp) top center / 320px auto repeat; }
+.sadu-h::after, .top::after, .modal::before, .table::before {
+  content: ''; position: absolute; left: 0; right: 0; height: 9px; background: var(--sadu-h) repeat-x left center / auto 100%; pointer-events: none;
+}
+
+/* top bar: woven band along its bottom edge */
+.top { padding-bottom: 19px; }
+.top::after { bottom: 0; }
+
+/* dish cards look like little menu pages */
+.dish {
+  background: var(--paper) url(../img/paper.webp) top center / 320px auto repeat;
+  color: var(--ink); border: 1px solid rgba(0, 0, 0, .55); overflow: hidden;
+  padding: 10px 10px 14px; padding-inline-start: 24px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .35);
+}
+.dish::before { content: ''; position: absolute; top: 0; bottom: 0; inset-inline-start: 0; width: 15px; background: var(--sadu-v) repeat-y center top / 100% auto; }
+.dish:hover { background-color: var(--paper); filter: brightness(1.04); border-color: rgba(0, 0, 0, .55); }
+.dish-img { background: none; }
+.dish-img img { filter: drop-shadow(0 8px 10px rgba(58, 29, 20, .28)); }
+.dish-name { color: var(--ink); font-size: 16px; }
+.dish-en { color: var(--price); font-family: Georgia, serif; }
+.dish-price { color: var(--price); font-size: 15px; display: flex; flex-direction: column; align-items: center; }
+.dish-price::before { content: ''; width: 30px; height: 1px; background: currentColor; opacity: .5; margin-bottom: 4px; }
+.dish-ph { color: var(--price); }
+.dish.in { background-color: var(--paper); border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold), 0 12px 30px rgba(217, 168, 82, .25); }
+.dish-qty { background: var(--ink); color: #F4D49A; border: 2px solid var(--gold); inset-inline-end: 8px; }
+
+/* small thumbnails sit on paper too */
+.line-img { background: var(--paper) url(../img/paper.webp) center / 160px auto; border: 1px solid rgba(0, 0, 0, .4); }
+.line-img img { width: 90%; height: 90%; margin: auto; }
+
+/* quantity window: the dish on a menu page */
+.qty-img {
+  position: relative; width: 100%; height: 190px; margin: -4px 0 10px; border-radius: 18px; overflow: hidden;
+  background: var(--paper) url(../img/paper.webp) top center / 360px auto; border: 1px solid rgba(0, 0, 0, .5);
+}
+.qty-img::before { content: ''; position: absolute; top: 0; bottom: 0; inset-inline-start: 0; width: 16px; background: var(--sadu-v) repeat-y center top / 100% auto; }
+.qty-img::after { content: ''; position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: 16px; background: var(--sadu-v) repeat-y center top / 100% auto; }
+.qty-img img { width: 78%; height: 92%; margin: auto; filter: drop-shadow(0 10px 12px rgba(58, 29, 20, .3)); }
+
+/* order panel: band down the edge it shares with the menu */
+@media (min-width: 900px) { .panel { position: relative; border-inline-start: 0; padding-inline-start: 14px; } }
+.panel::before { content: ''; position: absolute; top: 0; bottom: 0; inset-inline-start: 0; width: 14px; background: var(--sadu-v) repeat-y center top / 100% auto; z-index: 1; }
+
+/* modals: band across the top, like the lock card */
+.modal { padding-top: 32px; overflow-x: hidden; }
+.modal::before { top: 0; height: 10px; }
+
+/* tables: band along the top of every table card */
+.table::before { top: 0; height: 8px; opacity: .55; }
+.table.busy::before { opacity: 1; }
+
+/* page titles carry a short band */
+.page-title::after { content: ''; flex: 0 0 120px; height: 9px; background: var(--sadu-h) repeat-x left center / auto 100%; opacity: .8; border-radius: 2px; margin-inline-start: 4px; }
+.order-screen .page-title::after { display: none; }
+
+/* stat tiles with icons */
+.stat { position: relative; }
+.stat-ic { position: absolute; top: 14px; inset-inline-end: 14px; color: var(--gold); opacity: .7; }
+.stat-ic svg { width: 19px; height: 19px; }
+
+/* archive: numbered orders + debt selection */
+.list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.list-title { display: flex; align-items: center; gap: 8px; color: var(--text) !important; font-size: 16px !important; margin: 0 !important; }
+.list-title svg { color: var(--gold); }
+.list-title .count { min-width: 28px; height: 26px; padding: 0 8px; border-radius: 99px; background: var(--gold); color: #24180A; font-size: 13.5px; display: grid; place-items: center; }
+.oc-no { width: 54px; height: 54px; flex-direction: column; gap: 0; border: 1px solid rgba(217, 168, 82, .35); background: var(--gold-soft); display: flex; align-items: center; justify-content: center; }
+.oc-no svg { width: 16px; height: 16px; opacity: .8; }
+.oc-no b { font-size: 17px; line-height: 1.1; }
+.order-card.selectable { border-style: dashed; }
+.order-card.picked { border: 1px solid var(--red); background: rgba(219, 110, 88, .1); }
+.order-card.locked { opacity: .45; }
+.oc-check { width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--line2); display: grid; place-items: center; flex: none; color: #fff; }
+.order-card.picked .oc-check { background: var(--red); border-color: var(--red); }
+.oc-check svg { width: 16px; height: 16px; }
+.select-hint { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(219, 110, 88, .08); border: 1px dashed rgba(219, 110, 88, .4); color: #F0B3A4; font-size: 13.5px; }
+.select-hint svg { width: 18px; height: 18px; }
+.archive-body:has(.select-bar) { padding-bottom: 96px; }
+.select-bar {
+  position: fixed; inset-inline: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 20; max-width: 760px; margin: 0 auto;
+  display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; border-radius: 18px;
+  background: #2A231D; border: 1px solid rgba(219, 110, 88, .5); box-shadow: 0 14px 40px rgba(0, 0, 0, .6);
+}
+.sb-count { min-width: 40px; height: 40px; border-radius: 12px; background: var(--red); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 17px; }
+.sb-text { flex: 1; display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
+.sb-text small { color: var(--muted); }
+.select-bar .btn.ghost { width: 46px; padding: 0; }
+.debt-big { background: rgba(219, 110, 88, .14) !important; color: var(--red) !important; }
+.debt-sum { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.debt-sum .tag { background: var(--gold-soft); color: var(--gold); }
+.debt-sum b { width: 100%; text-align: center; font-size: 22px; color: var(--gold); margin-top: 4px; }
+.form { text-align: start; }
+.form h3 { text-align: center; }
+
+@media (max-width: 899px) {
+  .panel { padding-inline-start: 0; padding-top: 10px; }
+  .panel::before { top: 0; bottom: auto; left: 0; right: 0; width: auto; height: 10px; background: var(--sadu-h) repeat-x left center / auto 100%; }
+  .page-title::after { flex-basis: 70px; }
+}
+@media (max-width: 560px) {
+  .dish { padding-inline-start: 20px; }
+  .dish::before { width: 12px; }
+  .stat-ic { top: 12px; inset-inline-end: 12px; }
+  .select-bar .btn.gold { padding: 0 12px; }
+}
+.dish.in { background: var(--paper) url(../img/paper.webp) top center / 320px auto repeat; }
+.form .btn.wide, .col-btns .btn.wide { flex: none; height: 52px; }
+.stat > span { padding-inline-end: 28px; }
+.table::before { opacity: .8; }
