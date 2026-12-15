@@ -402,7 +402,7 @@ async function ensurePrinter() {
         ble ? h('button.btn.gold', { onclick: async () => {
           try { await printer.connect(); fin('ble'); closeModal(); } catch (e) { if (e && e.name !== 'NotFoundError') toast('تعذّر الاتصال بالطابعة', 'err'); }
         } }, h('span', { html: I.bt }), 'اتصال بالطابعة') : null,
-        h('button.btn.ghost', { text: 'طباعة عبر النظام', onclick: () => { fin('system'); closeModal(); } }),
+        printer.isNativeApp() ? null : h('button.btn.ghost', { text: 'طباعة عبر النظام', onclick: () => { fin('system'); closeModal(); } }),
         h('button.btn.ghost', { text: 'حفظ في الأرشيف بدون طباعة', onclick: () => { fin('none'); closeModal(); } }))),
     { cls: 'small', onClose: () => fin(null) });
   });
@@ -732,6 +732,7 @@ function viewSettings() {
         await fontsReady();
         const c = renderTest(S.settings);
         if (printer.isConnected()) { try { await printer.printCanvas(c, S.settings); toast('أُرسلت الورقة التجريبية'); } catch (e) { toast(e && e.message === 'niimbot' ? 'طابعات NIIMBOT غير مدعومة' : 'تعذّرت الطباعة', 'err'); } }
+        else if (printer.isNativeApp()) toast('اتصل بالطابعة أولاً', 'err');
         else systemPrint(c);
       } }, h('span', { html: I.print }), 'طباعة تجريبية')));
 
@@ -842,6 +843,16 @@ function changePinModal() {
 
 async function exportBackup() {
   const data = await store.exportBackup();
+  const P = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins;
+  if (P && P.Filesystem && P.Share) {
+    try {
+      const name = `haji-pos-backup-${dayKey()}.json`;
+      const r = await P.Filesystem.writeFile({ path: name, data, directory: 'CACHE', encoding: 'utf8' });
+      await P.Share.share({ title: 'نسخة احتياطية', files: [r.uri], dialogTitle: 'احفظ النسخة الاحتياطية' });
+      toast('جُهّزت النسخة الاحتياطية (مشفّرة برمز الدخول)');
+    } catch (e) { if (!/cancel/i.test(String(e && e.message))) toast('تعذّر حفظ النسخة', 'err'); }
+    return;
+  }
   const a = h('a', { href: URL.createObjectURL(new Blob([data], { type: 'application/json' })), download: `haji-pos-backup-${dayKey()}.json` });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -976,7 +987,7 @@ if (window.top !== window.self) {
     document.body.replaceChildren(h('p.fatal', { text: 'يجب فتح التطبيق عبر رابط https.' }));
   } else {
     showLock();
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    if ('serviceWorker' in navigator && !printer.isNativeApp()) navigator.serviceWorker.register('sw.js').catch(() => {});
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   }
 }

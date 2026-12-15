@@ -21,9 +21,15 @@ let device = null;
 let ch = null;
 const listeners = new Set();
 
-export const supported = () => !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
-export const isConnected = () => !!(device && device.gatt && device.gatt.connected && ch);
-export const deviceName = () => (device && device.name) || '';
+// Inside the Android app (Capacitor) Bluetooth goes through the native plugin.
+const BLE = () => (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()
+  && window.Capacitor.Plugins && window.Capacitor.Plugins.BluetoothLe) || null;
+export const isNativeApp = () => !!BLE();
+let nat = null; // { deviceId, name, service, characteristic, noResp, connected }
+
+export const supported = () => !!BLE() || !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
+export const isConnected = () => (BLE() ? !!(nat && nat.connected && nat.characteristic) : !!(device && device.gatt && device.gatt.connected && ch));
+export const deviceName = () => (BLE() ? (nat && nat.name) || '' : (device && device.name) || '');
 export function onChange(fn) { listeners.add(fn); }
 const emit = () => listeners.forEach((f) => f());
 
@@ -49,8 +55,46 @@ async function attach(dev) {
   emit();
 }
 
+/* ---------- native (Android app) ---------- */
+let natReady = false;
+async function natInit() {
+  if (natReady) return;
+  await BLE().initialize({ androidNeverForLocation: true });
+  natReady = true;
+}
+async function natAttach(deviceId, name) {
+  const P = BLE();
+  await natInit();
+  const key = `disconnected|${deviceId}`;
+  try { await P.addListener(key, () => { if (nat) nat.connected = false; emit(); }); } catch {}
+  await P.connect({ deviceId, timeout: 12000 });
+  const { services } = await P.getServices({ deviceId });
+  services.sort((a, b) => (SERVICES.includes(b.uuid) ? 1 : 0) - (SERVICES.includes(a.uuid) ? 1 : 0));
+  let pick = null;
+  for (const sv of services) {
+    const c = sv.characteristics.find((x) => x.properties.writeWithoutResponse) || sv.characteristics.find((x) => x.properties.write);
+    if (c) { pick = { service: sv.uuid, characteristic: c.uuid, noResp: !!c.properties.writeWithoutResponse }; break; }
+  }
+  if (!pick) { try { await P.disconnect({ deviceId }); } catch {} throw new Error('no writable characteristic'); }
+  let mtu = 23;
+  try { mtu = (await P.getMtu({ deviceId })).value || 23; } catch {}
+  chunk = Math.max(20, Math.min(240, mtu - 3));
+  nat = { deviceId, name: name || '', connected: true, ...pick };
+  try { localStorage.setItem(LS_KEY, deviceId); localStorage.setItem(LS_KEY + '-name', nat.name); } catch {}
+  emit();
+}
+const hex = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, '0')).join('');
+
 // Must be called from a tap (browser rule for Bluetooth).
 export async function connect() {
+  if (BLE()) {
+    await natInit();
+    let dev;
+    try { dev = await BLE().requestDevice({ optionalServices: SERVICES }); }
+    catch (e) { const err = new Error('cancel'); err.name = /cancel/i.test(String(e && e.message)) ? 'NotFoundError' : 'Error'; throw err; }
+    await natAttach(dev.deviceId, dev.name);
+    return;
+  }
   const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICES });
   await attach(dev);
 }
@@ -58,6 +102,14 @@ export async function connect() {
 // Reconnect silently to the printer used last time, where the browser allows it.
 export async function reconnect() {
   if (isConnected()) return true;
+  if (BLE()) {
+    try {
+      const id = (nat && nat.deviceId) || localStorage.getItem(LS_KEY);
+      if (!id) return false;
+      await natAttach(id, (nat && nat.name) || localStorage.getItem(LS_KEY + '-name') || '');
+      return true;
+    } catch { return false; }
+  }
   try {
     if (device) { await attach(device); return true; }
     if (!navigator.bluetooth || !navigator.bluetooth.getDevices) return false;
@@ -72,9 +124,10 @@ export async function reconnect() {
 }
 
 export function disconnect() {
+  if (BLE() && nat) { BLE().disconnect({ deviceId: nat.deviceId }).catch(() => {}); nat = null; }
   try { device && device.gatt.disconnect(); } catch {}
   device = null; ch = null;
-  try { localStorage.removeItem(LS_KEY); } catch {}
+  try { localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_KEY + '-name'); } catch {}
   emit();
 }
 
@@ -85,13 +138,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let chunk = 120;
 
 async function writePart(part, noResp) {
+  if (BLE()) {
+    const args = { deviceId: nat.deviceId, service: nat.service, characteristic: nat.characteristic, value: hex(part) };
+    return nat.noResp ? BLE().writeWithoutResponse(args) : BLE().write(args);
+  }
   if (noResp && ch.writeValueWithoutResponse) return ch.writeValueWithoutResponse(part);
   if (ch.writeValueWithResponse) return ch.writeValueWithResponse(part);
   return ch.writeValue(part);
 }
 
 async function send(bytes) {
-  const noResp = !!ch.properties.writeWithoutResponse;
+  const noResp = BLE() ? nat.noResp : !!ch.properties.writeWithoutResponse;
   let i = 0, n = 0;
   while (i < bytes.length) {
     const part = bytes.subarray(i, i + chunk);

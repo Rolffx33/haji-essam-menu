@@ -1,0 +1,21 @@
+{
+  "appId": "com.hajiessam.pos",
+  "appName": "كاشير حجي عصام",
+  "webDir": "www",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "force",
+    "backgroundColor": "#14110F",
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "BluetoothLe": {
+      "displayStrings": {
+        "scanning": "جارٍ البحث عن الطابعات…",
+        "cancel": "إلغاء",
+        "availableDevices": "الأجهزة المتاحة",
+        "noDeviceFound": "لم يتم العثور على طابعة"
+      }
+    }
+  }
+}
