@@ -589,3 +589,15 @@ input.time { height: 44px; border-radius: 13px; border: 1px solid var(--line); b
 .offset-row { display: flex; align-items: center; gap: 8px; }
 .offset-row .offset-val { flex: 1; text-align: center; font-size: 14px; }
 input[type=tel], input[dir=ltr] { direction: ltr; text-align: right; }
+
+/* printer picker (Android app: paired classic-Bluetooth printers) */
+.pick-list { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 4px; max-height: 46vh; overflow-y: auto; }
+.pick-dev { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line2); background: var(--card2); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.pick-dev:active, .pick-dev:hover { border-color: var(--gold); background: var(--gold-soft); }
+.pick-dev:disabled { opacity: .55; }
+.pick-dev > span:first-child { color: var(--gold); display: grid; place-items: center; }
+.pick-dev svg { width: 22px; height: 22px; }
+.pick-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pick-name b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-name small { color: var(--muted); font-size: 12px; text-align: right; }
+.picker .warn { margin: 4px 0; }

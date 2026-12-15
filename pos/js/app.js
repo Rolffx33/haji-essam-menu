@@ -387,6 +387,55 @@ function takeawayFields(d) {
    ============================================================ */
 let busy = false;
 
+// Pick a printer. In the Android app: paired classic-Bluetooth printers (POS-5810, PT-210…)
+// plus a BLE search. Elsewhere: the browser's BLE chooser. Resolves true when connected.
+async function pickPrinter() {
+  if (!printer.hasClassic()) {
+    try { await printer.connect(); return true; }
+    catch (e) { if (e && e.name !== 'NotFoundError') toast('تعذّر الاتصال بالطابعة', 'err'); return false; }
+  }
+  let list = [], err = '';
+  try { list = await printer.listPaired(); }
+  catch (e) {
+    const c = e && (e.code || e.message || '');
+    err = /OFF|off/.test(c) ? 'البلوتوث مطفأ. شغّله من إعدادات الهاتف ثم أعد المحاولة.'
+      : /PERMISSION|denied/i.test(c) ? 'لم يُسمح للتطبيق باستخدام البلوتوث. اسمح بإذن «الأجهزة القريبة» من إعدادات التطبيق.'
+      : 'تعذّر قراءة أجهزة البلوتوث.';
+  }
+  return new Promise((resolve) => {
+    let done = false;
+    const fin = (v) => { if (!done) { done = true; resolve(v); } };
+    const status = h('p.muted.small', { text: '' });
+    const go = async (btn, fn) => {
+      if (btn.disabled) return;
+      btn.disabled = true; status.textContent = 'جارٍ الاتصال…';
+      try { await fn(); modalClose = null; closeModal(); toast('تم الاتصال بالطابعة'); fin(true); }
+      catch (e) {
+        btn.disabled = false;
+        status.textContent = e && e.name === 'NotFoundError' ? '' : 'تعذّر الاتصال. تأكد أن الطابعة مشغّلة وقريبة ثم أعد المحاولة.';
+      }
+    };
+    const items = list.map((d) => {
+      const b = h('button.pick-dev', { type: 'button' },
+        h('span', { html: I.print }),
+        h('span.pick-name', null, h('b', { text: d.name || 'جهاز بدون اسم' }), h('small', { dir: 'ltr', text: d.address })));
+      b.onclick = () => go(b, () => printer.connectClassic(d.address, d.name));
+      return b;
+    });
+    const bleBtn = h('button.btn.ghost', { type: 'button' }, h('span', { html: I.bt }), 'بحث عن طابعة BLE');
+    bleBtn.onclick = () => go(bleBtn, () => printer.connect());
+    modal(h('div.confirm.picker', null,
+      h('span.big-ic', { html: I.bt }),
+      h('h3', { text: 'اختر الطابعة' }),
+      err ? h('p.warn', { text: err }) : null,
+      !err && !list.length ? h('p', { text: 'لا توجد أجهزة مقترنة. افتح إعدادات البلوتوث في الهاتف، شغّل الطابعة واقترن بها (الرمز غالباً 0000 أو 1234)، ثم ارجع إلى هنا.' }) : null,
+      items.length ? h('div.pick-list', null, items) : null,
+      status,
+      h('div.col-btns', null, bleBtn)),
+    { cls: 'small', onClose: () => fin(false) });
+  });
+}
+
 async function ensurePrinter() {
   if (printer.isConnected()) return 'ble';
   if (await printer.reconnect()) return 'ble';
@@ -400,7 +449,8 @@ async function ensurePrinter() {
       h('p', { text: ble ? 'شغّل الطابعة ثم اضغط «اتصال بالطابعة» واخترها من القائمة.' : 'هذا المتصفح لا يدعم البلوتوث. استخدم Chrome على أندرويد للطباعة المباشرة، أو اطبع عبر النظام.' }),
       h('div.col-btns', null,
         ble ? h('button.btn.gold', { onclick: async () => {
-          try { await printer.connect(); fin('ble'); closeModal(); } catch (e) { if (e && e.name !== 'NotFoundError') toast('تعذّر الاتصال بالطابعة', 'err'); }
+          if (printer.hasClassic()) { modalClose = null; fin(await pickPrinter() ? 'ble' : null); return; }
+          if (await pickPrinter()) { fin('ble'); closeModal(); }
         } }, h('span', { html: I.bt }), 'اتصال بالطابعة') : null,
         printer.isNativeApp() ? null : h('button.btn.ghost', { text: 'طباعة عبر النظام', onclick: () => { fin('system'); closeModal(); } }),
         h('button.btn.ghost', { text: 'حفظ في الأرشيف بدون طباعة', onclick: () => { fin('none'); closeModal(); } }))),
@@ -726,7 +776,7 @@ function viewSettings() {
     on ? h('p.muted.small', { text: `نوع الطابعة: ${printer.profile().label}` }) : null,
     on && printer.profile().kind === 'niimbot' ? h('p.warn', { text: 'طابعات NIIMBOT تستخدم نظاماً خاصاً بها ولا تطبع الوصولات من هذا التطبيق. استخدم طابعة Phomemo أو طابعة وصولات حرارية.' }) : null,
     h('div.row-btns.wrap', null,
-      ble && !on ? h('button.btn.gold', { onclick: async () => { try { await printer.connect(); toast('تم الاتصال بالطابعة'); } catch (e) { if (e && e.name !== 'NotFoundError') toast('تعذّر الاتصال بالطابعة', 'err'); } } }, h('span', { html: I.bt }), 'اتصال بطابعة بلوتوث') : null,
+      ble && !on ? h('button.btn.gold', { onclick: async () => { if (await pickPrinter() && !printer.hasClassic()) toast('تم الاتصال بالطابعة'); } }, h('span', { html: I.bt }), 'اتصال بطابعة بلوتوث') : null,
       on ? h('button.btn.ghost', { text: 'قطع الاتصال', onclick: () => printer.disconnect() }) : null,
       h('button.btn.ghost', { onclick: async () => {
         await fontsReady();

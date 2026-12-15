@@ -9,7 +9,7 @@ fs.cpSync(SRC, OUT, { recursive: true, filter: (p) => !/(^|\/)(sw\.js|manifest\.
 fs.copyFileSync(path.join(__dirname, '..', 'node_modules/@capacitor/core/dist/capacitor.js'), path.join(OUT, 'js/capacitor.js'));
 fs.writeFileSync(path.join(OUT, 'js/native-init.js'),
   "// Android app: expose the native plugins\n" +
-  "['BluetoothLe', 'Filesystem', 'Share'].forEach(function (n) { try { window.Capacitor.registerPlugin(n); } catch (e) {} });\n");
+  "['BluetoothLe', 'ClassicPrinter', 'Filesystem', 'Share'].forEach(function (n) { try { window.Capacitor.registerPlugin(n); } catch (e) {} });\n");
 let html = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
 html = html
   .replace('<link rel="manifest" href="manifest.webmanifest">\n', '')

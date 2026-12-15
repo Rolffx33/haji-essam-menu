@@ -27,9 +27,15 @@ const BLE = () => (window.Capacitor && window.Capacitor.isNativePlatform && wind
 export const isNativeApp = () => !!BLE();
 let nat = null; // { deviceId, name, service, characteristic, noResp, connected }
 
-export const supported = () => !!BLE() || !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
-export const isConnected = () => (BLE() ? !!(nat && nat.connected && nat.characteristic) : !!(device && device.gatt && device.gatt.connected && ch));
-export const deviceName = () => (BLE() ? (nat && nat.name) || '' : (device && device.name) || '');
+// Classic Bluetooth (SPP) printers such as POS-5810 / PT-210: Android app only.
+const SPP = () => (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()
+  && window.Capacitor.Plugins && window.Capacitor.Plugins.ClassicPrinter) || null;
+export const hasClassic = () => !!SPP();
+let cls = null; // { address, name, connected }
+
+export const supported = () => !!BLE() || !!SPP() || !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
+export const isConnected = () => (cls ? !!cls.connected : BLE() ? !!(nat && nat.connected && nat.characteristic) : !!(device && device.gatt && device.gatt.connected && ch));
+export const deviceName = () => (cls ? cls.name || '' : BLE() ? (nat && nat.name) || '' : (device && device.name) || '');
 export function onChange(fn) { listeners.add(fn); }
 const emit = () => listeners.forEach((f) => f());
 
@@ -80,13 +86,40 @@ async function natAttach(deviceId, name) {
   try { mtu = (await P.getMtu({ deviceId })).value || 23; } catch {}
   chunk = Math.max(20, Math.min(240, mtu - 3));
   nat = { deviceId, name: name || '', connected: true, ...pick };
-  try { localStorage.setItem(LS_KEY, deviceId); localStorage.setItem(LS_KEY + '-name', nat.name); } catch {}
+  try { localStorage.setItem(LS_KEY, deviceId); localStorage.setItem(LS_KEY + '-name', nat.name); localStorage.setItem(LS_KEY + '-kind', 'ble'); } catch {}
   emit();
 }
+
+/* ---------- classic Bluetooth (SPP) ---------- */
+const KIND_KEY = LS_KEY + '-kind';
+// Paired (bonded) devices from Android settings: [{address, name, type}]
+export async function listPaired() {
+  const { devices } = await SPP().list();
+  // type 2 = BLE only: those go through the BLE search instead
+  return (devices || []).filter((d) => d.type !== 2);
+}
+export async function connectClassic(address, name) {
+  if (nat && BLE()) { BLE().disconnect({ deviceId: nat.deviceId }).catch(() => {}); nat = null; }
+  cls = null;
+  const r = await SPP().connect({ address });
+  cls = { address, name: name || (r && r.name) || '', connected: true };
+  try {
+    localStorage.setItem(LS_KEY, address); localStorage.setItem(LS_KEY + '-name', cls.name);
+    localStorage.setItem(KIND_KEY, 'classic');
+  } catch {}
+  emit();
+}
+const b64 = (u8) => {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+
 const hex = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, '0')).join('');
 
 // Must be called from a tap (browser rule for Bluetooth).
 export async function connect() {
+  if (cls && SPP()) { SPP().disconnect().catch(() => {}); cls = null; }
   if (BLE()) {
     await natInit();
     let dev;
@@ -102,6 +135,16 @@ export async function connect() {
 // Reconnect silently to the printer used last time, where the browser allows it.
 export async function reconnect() {
   if (isConnected()) return true;
+  let kind = null;
+  try { kind = localStorage.getItem(KIND_KEY); } catch {}
+  if (SPP() && (cls || kind === 'classic')) {
+    try {
+      const addr = (cls && cls.address) || localStorage.getItem(LS_KEY);
+      if (!addr) return false;
+      await connectClassic(addr, (cls && cls.name) || localStorage.getItem(LS_KEY + '-name') || '');
+      return true;
+    } catch { if (cls) cls.connected = false; return false; }
+  }
   if (BLE()) {
     try {
       const id = (nat && nat.deviceId) || localStorage.getItem(LS_KEY);
@@ -124,10 +167,11 @@ export async function reconnect() {
 }
 
 export function disconnect() {
+  if (cls && SPP()) { SPP().disconnect().catch(() => {}); cls = null; }
   if (BLE() && nat) { BLE().disconnect({ deviceId: nat.deviceId }).catch(() => {}); nat = null; }
   try { device && device.gatt.disconnect(); } catch {}
   device = null; ch = null;
-  try { localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_KEY + '-name'); } catch {}
+  try { localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_KEY + '-name'); localStorage.removeItem(KIND_KEY); } catch {}
   emit();
 }
 
@@ -148,6 +192,16 @@ async function writePart(part, noResp) {
 }
 
 async function send(bytes) {
+  if (cls) {
+    const data = b64(bytes);
+    try { await SPP().write({ data }); }
+    catch {
+      // printer was switched off/on since: reconnect once and resend
+      try { await SPP().connect({ address: cls.address }); await SPP().write({ data }); }
+      catch (e) { cls.connected = false; emit(); throw e; }
+    }
+    return;
+  }
   const noResp = BLE() ? nat.noResp : !!ch.properties.writeWithoutResponse;
   let i = 0, n = 0;
   while (i < bytes.length) {
