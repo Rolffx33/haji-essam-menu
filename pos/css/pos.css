@@ -584,3 +584,5 @@ input.time { height: 44px; border-radius: 13px; border: 1px solid var(--line); b
 .form .btn.wide, .col-btns .btn.wide { flex: none; height: 52px; }
 .stat > span { padding-inline-end: 28px; }
 .table::before { opacity: .8; }
+/* titles: no dash or band beside them */
+.page-title .dash, .page-title::after { display: none !important; }
