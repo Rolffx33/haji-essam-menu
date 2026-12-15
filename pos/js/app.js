@@ -467,9 +467,10 @@ async function printOrder(order, how) {
   if (how === 'system') { systemPrint(canvas); toast(`حُفظ الطلب #${order.no} في الأرشيف`); return; }
   try {
     toast(`جارٍ طباعة الطلب #${order.no}…`, 'info');
-    await printer.printCanvas(canvas);
+    await printer.printCanvas(canvas, S.settings);
     toast(`تمت الطباعة · حُفظ الطلب #${order.no} في الأرشيف`);
-  } catch {
+  } catch (e) {
+    if (e && e.message === 'niimbot') { toast('طابعة NIIMBOT غير مدعومة للوصولات. الطلب محفوظ في الأرشيف', 'err'); return; }
     toast(`لم تتم الطباعة. الطلب #${order.no} محفوظ في الأرشيف`, 'err', { label: 'إعادة الطباعة', run: () => reprint(order) });
   }
 }
@@ -652,7 +653,7 @@ async function archiveDay(body) {
         await fontsReady();
         const c = renderSummary(day, st, S.settings);
         if (how === 'system') return systemPrint(c);
-        try { await printer.printCanvas(c); toast('طُبع موجز اليوم'); } catch { toast('تعذّرت الطباعة', 'err'); }
+        try { await printer.printCanvas(c, S.settings); toast('طُبع موجز اليوم'); } catch { toast('تعذّرت الطباعة', 'err'); }
       } }, h('span', { html: I.print }), 'طباعة موجز اليوم')),
     h('div.list-head', null,
       h('h4.list-title', null, h('span', { html: I.receipt }),
@@ -712,21 +713,32 @@ function viewSettings() {
     h('div.printer-state' + (on ? '.on' : ''), null, h('span.dot'), h('span', { text: on ? `متصلة: ${printer.deviceName() || 'طابعة بلوتوث'}` : 'غير متصلة' })),
     !ble ? h('p.warn', { text: 'هذا المتصفح لا يدعم البلوتوث. للطباعة المباشرة افتح التطبيق في Chrome على جهاز أندرويد. يمكنك الآن الطباعة عبر النظام.' }) : null,
     h('div.field-group', null, h('span.fg-label', { text: 'عرض ورق الطابعة' }),
-      seg([[58, '58 ملم'], [80, '80 ملم']], Number(S.settings.paper), async (v) => { S.settings.paper = v; await saveSettings(); render(); })),
+      seg([[50, '50 ملم'], [58, '58 ملم'], [80, '80 ملم']], Number(S.settings.paper), async (v) => { S.settings.paper = v; await saveSettings(); render(); })),
+    h('div.field-group', null, h('span.fg-label', { text: 'نوع الورق' }),
+      seg([['roll', 'رول متصل'], ['label', 'ملصقات بفواصل']], S.settings.media, async (v) => { S.settings.media = v; await saveSettings(); render(); })),
+    h('div.field-group', null, h('span.fg-label', { text: 'موضع الطباعة على الورق (إذا خرج الوصل مائلاً لجهة)' }),
+      h('div.offset-row', null,
+        h('button.btn.ghost.sm', { text: 'تحريك لليمين', onclick: async () => { S.settings.offset = Math.min(20, (Number(S.settings.offset) || 0) + 1); await saveSettings(); render(); } }),
+        h('b.offset-val', { text: Number(S.settings.offset) ? `${Math.abs(S.settings.offset)} ملم ${S.settings.offset > 0 ? 'لليمين' : 'لليسار'}` : 'في المنتصف' }),
+        h('button.btn.ghost.sm', { text: 'تحريك لليسار', onclick: async () => { S.settings.offset = Math.max(-20, (Number(S.settings.offset) || 0) - 1); await saveSettings(); render(); } }))),
+    h('div.field-group', null, h('span.fg-label', { text: 'غمق الطباعة (طابعات Phomemo)' }),
+      seg([[6, 'فاتح'], [10, 'عادي'], [14, 'غامق']], Number(S.settings.density) || 10, async (v) => { S.settings.density = v; await saveSettings(); render(); })),
+    on ? h('p.muted.small', { text: `نوع الطابعة: ${printer.profile().label}` }) : null,
+    on && printer.profile().kind === 'niimbot' ? h('p.warn', { text: 'طابعات NIIMBOT تستخدم نظاماً خاصاً بها ولا تطبع الوصولات من هذا التطبيق. استخدم طابعة Phomemo أو طابعة وصولات حرارية.' }) : null,
     h('div.row-btns.wrap', null,
       ble && !on ? h('button.btn.gold', { onclick: async () => { try { await printer.connect(); toast('تم الاتصال بالطابعة'); } catch (e) { if (e && e.name !== 'NotFoundError') toast('تعذّر الاتصال بالطابعة', 'err'); } } }, h('span', { html: I.bt }), 'اتصال بطابعة بلوتوث') : null,
       on ? h('button.btn.ghost', { text: 'قطع الاتصال', onclick: () => printer.disconnect() }) : null,
       h('button.btn.ghost', { onclick: async () => {
         await fontsReady();
         const c = renderTest(S.settings);
-        if (printer.isConnected()) { try { await printer.printCanvas(c); toast('أُرسلت الورقة التجريبية'); } catch { toast('تعذّرت الطباعة', 'err'); } }
+        if (printer.isConnected()) { try { await printer.printCanvas(c, S.settings); toast('أُرسلت الورقة التجريبية'); } catch (e) { toast(e && e.message === 'niimbot' ? 'طابعات NIIMBOT غير مدعومة' : 'تعذّرت الطباعة', 'err'); } }
         else systemPrint(c);
       } }, h('span', { html: I.print }), 'طباعة تجريبية')));
 
   const info = h('div.card', null, h('h4', { text: 'معلومات الفاتورة' }),
     ...[['name', 'اسم المطعم', 30], ['tagline', 'العبارة تحت الاسم', 40], ['phone', 'رقم الهاتف', 20], ['address', 'العنوان', 80], ['footer', 'عبارة آخر الفاتورة', 40]].map(([k, label, max]) =>
       h('label.field.labeled', null, h('span.f-label', { text: label }),
-        h('input', { type: 'text', value: S.settings[k], maxlength: max, onchange: async (e) => { S.settings[k] = cleanText(e.target.value, max); await saveSettings(); toast('حُفظ'); topbar(); } }))));
+        h('input', { type: 'text', value: S.settings[k], maxlength: max, dir: k === 'phone' ? 'ltr' : undefined, onchange: async (e) => { S.settings[k] = cleanText(e.target.value, max); await saveSettings(); toast('حُفظ'); topbar(); } }))));
 
   const menuList = h('div.menu-edit');
   for (const it of S.menu.items) {

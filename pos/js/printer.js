@@ -80,28 +80,69 @@ export function disconnect() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Chunk size that worked last time; drops to 20 bytes (the BLE minimum) if a
+// phone refuses larger writes.
+let chunk = 120;
+
+async function writePart(part, noResp) {
+  if (noResp && ch.writeValueWithoutResponse) return ch.writeValueWithoutResponse(part);
+  if (ch.writeValueWithResponse) return ch.writeValueWithResponse(part);
+  return ch.writeValue(part);
+}
+
 async function send(bytes) {
-  const noResp = ch.properties.writeWithoutResponse;
-  const size = noResp ? 120 : 180;
-  for (let i = 0, n = 0; i < bytes.length; i += size, n++) {
-    const part = bytes.subarray(i, i + size);
-    if (noResp && ch.writeValueWithoutResponse) {
-      await ch.writeValueWithoutResponse(part);
-      if (n % 8 === 7) await sleep(12); // give small printers time to empty their buffer
-    } else if (ch.writeValueWithResponse) {
-      await ch.writeValueWithResponse(part);
-    } else {
-      await ch.writeValue(part);
+  const noResp = !!ch.properties.writeWithoutResponse;
+  let i = 0, n = 0;
+  while (i < bytes.length) {
+    const part = bytes.subarray(i, i + chunk);
+    try {
+      await writePart(part, noResp);
+    } catch (e) {
+      if (chunk > 20) { chunk = 20; continue; } // retry this part smaller
+      throw e;
     }
+    i += part.length; n++;
+    if (noResp && n % 6 === 0) await sleep(chunk > 20 ? 14 : 4); // let small printers empty their buffer
   }
 }
 
+/* ---------- printer families ---------- */
+// Phomemo label/receipt printers (M110, M120, M220, M221, M02, T02, Q…) take the
+// same raster image but want their own start/end commands. M22x heads are 72mm wide.
+export function profile(name = deviceName()) {
+  const n = String(name || '').toUpperCase();
+  if (/^M2\d\d/.test(n)) return { kind: 'phomemo', head: 576, label: 'Phomemo M220/M221' };
+  if (/^(M1\d\d|M0\d|T0\d|Q\d|D\d\d)/.test(n)) return { kind: 'phomemo', head: 384, label: 'Phomemo' };
+  if (/^(B1|B21|B3|D11|D110|D101|B18|NIIMBOT)/.test(n)) return { kind: 'niimbot', head: 384, label: 'NIIMBOT' };
+  return { kind: 'escpos', head: 0, label: 'ESC/POS' };
+}
+
+// Place the receipt on the printer's full head width, centred, plus the user's offset (mm).
+function placeOnHead(canvas, head, offsetMm) {
+  const off = Math.round((Number(offsetMm) || 0) * 8);
+  let W = Math.max(head || canvas.width, canvas.width + Math.abs(off));
+  W = Math.ceil(W / 8) * 8;
+  if (W === canvas.width && !off) return canvas;
+  const x = Math.max(0, Math.min(W - canvas.width, Math.round((W - canvas.width) / 2) + off));
+  const c = document.createElement('canvas');
+  c.width = W; c.height = canvas.height;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, c.height);
+  g.drawImage(canvas, x, 0);
+  return c;
+}
+
 // canvas -> ESC/POS bytes (init, raster bands, feed, cut)
-export function rasterize(canvas) {
+export function rasterize(canvas, kind = 'escpos', opts = {}) {
   const w = canvas.width, h = canvas.height;
   const bw = Math.ceil(w / 8);
   const px = canvas.getContext('2d').getImageData(0, 0, w, h).data;
   const chunks = [Uint8Array.of(0x1b, 0x40)]; // ESC @
+  if (kind === 'phomemo') {
+    chunks.push(Uint8Array.of(0x1b, 0x4e, 0x0d, 0x03)); // speed
+    chunks.push(Uint8Array.of(0x1b, 0x4e, 0x04, Math.max(1, Math.min(15, opts.density || 10)))); // darkness
+    chunks.push(Uint8Array.of(0x1f, 0x11, opts.media === 'label' ? 0x0a : 0x0b)); // 0x0a labels with gaps, 0x0b continuous roll
+  }
   const BAND = 128;
   for (let y0 = 0; y0 < h; y0 += BAND) {
     const bh = Math.min(BAND, h - y0);
@@ -116,8 +157,13 @@ export function rasterize(canvas) {
     }
     chunks.push(out);
   }
-  chunks.push(Uint8Array.of(0x1b, 0x64, 0x04)); // feed 4 lines
-  chunks.push(Uint8Array.of(0x1d, 0x56, 0x42, 0x00)); // cut (ignored by printers without a cutter)
+  if (kind === 'phomemo') {
+    chunks.push(Uint8Array.of(0x1b, 0x64, 0x02));
+    chunks.push(Uint8Array.of(0x1f, 0xf0, 0x05, 0x00, 0x1f, 0xf0, 0x03, 0x00)); // end of job / feed to tear
+  } else {
+    chunks.push(Uint8Array.of(0x1b, 0x64, 0x04)); // feed 4 lines
+    chunks.push(Uint8Array.of(0x1d, 0x56, 0x42, 0x00)); // cut (ignored by printers without a cutter)
+  }
   const len = chunks.reduce((a, c) => a + c.length, 0);
   const all = new Uint8Array(len);
   let o = 0;
@@ -125,7 +171,10 @@ export function rasterize(canvas) {
   return all;
 }
 
-export async function printCanvas(canvas) {
+export async function printCanvas(canvas, settings = {}) {
   if (!isConnected()) throw new Error('not connected');
-  await send(rasterize(canvas));
+  const prof = profile();
+  if (prof.kind === 'niimbot') throw new Error('niimbot');
+  const placed = placeOnHead(canvas, prof.head, settings.offset);
+  await send(rasterize(placed, prof.kind, { media: settings.media, density: settings.density }));
 }

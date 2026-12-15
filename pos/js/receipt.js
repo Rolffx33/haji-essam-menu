@@ -1,4 +1,4 @@
-// Draws receipts on a canvas, sized for the printer's paper (58mm = 384 dots, 80mm = 576 dots).
+// Draws receipts on a canvas, sized for the printer's paper (50mm = 376 dots, 58mm = 384, 80mm = 576).
 import { money, fmtTime, fmtDate } from './util.js';
 
 // keep phone numbers / codes left-to-right inside Arabic lines
@@ -137,7 +137,8 @@ function pen(width) {
   return api;
 }
 
-const dots = (paper) => (Number(paper) === 80 ? 576 : 384);
+// printable width in dots (8 dots per mm): 50mm roll -> 47mm, 58mm -> 48mm, 80mm -> 72mm
+const dots = (paper) => ({ 50: 376, 58: 384, 80: 576 }[Number(paper)] || 384);
 
 function header(p, settings) {
   p.center(settings.name, 52, 700, RUQAA);

@@ -24,6 +24,9 @@ export const DEFAULT_SETTINGS = {
   phone: '0783 059 9955',
   address: 'الأنبار · هيت — السوق القديم',
   footer: 'شكراً لزيارتكم',
-  paper: 58, // mm: 58 or 80
+  paper: 50, // mm: 50, 58 or 80
+  media: 'roll', // 'roll' (continuous) or 'label' (labels with gaps) — Phomemo printers
+  offset: 0, // mm, shifts the print left/right
+  density: 10, // 1-15, Phomemo darkness
   autoLock: 30, // minutes, 0 = never
 };
