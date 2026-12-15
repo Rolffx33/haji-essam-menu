@@ -1,0 +1,29 @@
+// Default menu, taken from the restaurant's online menu.
+// hall = صالة price, takeaway = سفري price (IQD). Editable in Settings.
+export const DEFAULT_MENU = {
+  categories: [
+    { id: 'kebab', name: 'الكباب' },
+    { id: 'drinks', name: 'المشروبات' },
+  ],
+  items: [
+    { id: 'shish', cat: 'kebab', name: 'شيش كباب', en: 'Shish Kebab', hall: 2500, takeaway: 2500, img: 'img/shish-kebab.webp', on: true },
+    { id: 'nus', cat: 'kebab', name: 'نص كباب', en: 'Half Kebab', hall: 5000, takeaway: 5000, img: 'img/nus-kebab.webp', on: true },
+    { id: 'muhayyar', cat: 'kebab', name: 'محير كباب', en: 'Muhayyar Kebab', hall: 7500, takeaway: 7500, img: 'img/muhayyar-kebab.webp', on: true },
+    { id: 'nafar', cat: 'kebab', name: 'نفر كباب', en: 'Kebab Portion', hall: 10000, takeaway: 10000, img: 'img/nafar-kebab.webp', on: true },
+    { id: 'nuskilo', cat: 'kebab', name: 'نص كيلو كباب', en: 'Half Kilo Kebab', hall: 15000, takeaway: 12000, img: 'img/nus-kilo-kebab.webp', on: true },
+    { id: 'kilo', cat: 'kebab', name: 'كيلو كباب', en: 'Kilo Kebab', hall: 30000, takeaway: 24000, img: 'img/kilo-kebab.webp', on: true },
+    { id: 'laban', cat: 'drinks', name: 'لبن', en: 'Laban', hall: 500, takeaway: 500, img: 'img/laban.webp', on: true },
+  ],
+};
+
+export const TABLES = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9'];
+
+export const DEFAULT_SETTINGS = {
+  name: 'حجي عصام',
+  tagline: 'كباب على الفحم',
+  phone: '0783 059 9955',
+  address: 'الأنبار · هيت — السوق القديم',
+  footer: 'شكراً لزيارتكم',
+  paper: 58, // mm: 58 or 80
+  autoLock: 30, // minutes, 0 = never
+};

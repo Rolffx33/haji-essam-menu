@@ -1,0 +1,212 @@
+// Draws receipts on a canvas, sized for the printer's paper (58mm = 384 dots, 80mm = 576 dots).
+import { money, fmtTime, fmtDate } from './util.js';
+
+// keep phone numbers / codes left-to-right inside Arabic lines
+const iso = (t) => `\u2066${t}\u2069`;
+
+const FONT = 'Plex, Tahoma, sans-serif';
+const RUQAA = 'Ruqaa, serif';
+
+export async function fontsReady() {
+  try {
+    await Promise.all([
+      document.fonts.load(`700 40px ${RUQAA}`, 'حجي'),
+      document.fonts.load(`400 20px ${FONT}`, 'كباب 0123'),
+      document.fonts.load(`700 20px ${FONT}`, 'كباب 0123'),
+    ]);
+  } catch {}
+}
+
+function pen(width) {
+  const c = document.createElement('canvas');
+  c.width = width; c.height = 4000;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#000'; g.strokeStyle = '#000';
+  g.textBaseline = 'alphabetic';
+  g.direction = 'rtl';
+  const W = width, M = Math.round(width * 0.03); // margin
+  const s = width / 384; // scale from the 58mm layout
+  let y = Math.round(10 * s);
+
+  const font = (px, weight = 400, fam = FONT) => { g.font = `${weight} ${Math.round(px * s)}px ${fam}`; };
+  const api = {
+    g, W, M, s,
+    get y() { return y; },
+    gap(px) { y += Math.round(px * s); },
+    center(text, px, weight, fam) {
+      font(px, weight, fam);
+      g.textAlign = 'center';
+      y += Math.round(px * s * 1.05);
+      g.fillText(text, W / 2, y);
+      y += Math.round(px * s * 0.35);
+    },
+    // label on the right, value on the left
+    row(label, value, px = 20, weight = 400, valueWeight = weight, ltr = false) {
+      font(px, weight);
+      y += Math.round(px * s * 1.15);
+      g.textAlign = 'right'; g.fillText(label, W - M, y);
+      font(px, valueWeight);
+      g.textAlign = 'left'; if (ltr) g.direction = 'ltr';
+      g.fillText(value, M, y);
+      g.direction = 'rtl';
+      y += Math.round(px * s * 0.3);
+    },
+    wrap(text, px = 20, weight = 400, align = 'right') {
+      font(px, weight);
+      g.textAlign = align;
+      const x = align === 'center' ? W / 2 : W - M;
+      const max = W - 2 * M;
+      let line = '';
+      const lines = [];
+      for (const word of String(text).split(/\s+/)) {
+        const t = line ? line + ' ' + word : word;
+        if (g.measureText(t).width > max && line) { lines.push(line); line = word; } else line = t;
+      }
+      if (line) lines.push(line);
+      for (const l of lines) { y += Math.round(px * s * 1.2); g.fillText(l, x, y); }
+      y += Math.round(px * s * 0.3);
+    },
+    // white text on a black bar
+    bar(text, px = 22) {
+      font(px, 700);
+      const h = Math.round(px * s * 1.7);
+      y += Math.round(4 * s);
+      g.fillRect(M, y, W - 2 * M, h);
+      g.fillStyle = '#fff'; g.textAlign = 'center';
+      g.fillText(text, W / 2, y + h * 0.7);
+      g.fillStyle = '#000';
+      y += h + Math.round(4 * s);
+    },
+    line(dashed = false, weight = 2) {
+      y += Math.round(8 * s);
+      g.lineWidth = Math.max(1, Math.round(weight * s));
+      g.setLineDash(dashed ? [6 * s, 5 * s] : []);
+      g.beginPath(); g.moveTo(M, y); g.lineTo(W - M, y); g.stroke();
+      g.setLineDash([]);
+      y += Math.round(6 * s);
+    },
+    ornament() {
+      y += Math.round(10 * s);
+      const cx = W / 2, r = 7 * s;
+      g.lineWidth = Math.max(1, Math.round(1.5 * s));
+      g.beginPath(); g.moveTo(M + 20 * s, y); g.lineTo(cx - r - 10 * s, y);
+      g.moveTo(cx + r + 10 * s, y); g.lineTo(W - M - 20 * s, y); g.stroke();
+      g.beginPath(); g.moveTo(cx, y - r); g.lineTo(cx + r, y); g.lineTo(cx, y + r); g.lineTo(cx - r, y); g.closePath(); g.fill();
+      for (const dx of [-r - 5 * s, r + 5 * s]) { g.beginPath(); g.arc(cx + dx, y, 2 * s, 0, 7); g.fill(); }
+      y += Math.round(10 * s);
+    },
+    items(lines) {
+      const colQty = W * 0.42, colAmt = M;
+      font(16, 700);
+      y += Math.round(16 * s * 1.2);
+      g.textAlign = 'right'; g.fillText('الصنف', W - M, y);
+      g.textAlign = 'center'; g.fillText('العدد', colQty, y);
+      g.textAlign = 'left'; g.fillText('المبلغ', colAmt, y);
+      y += Math.round(4 * s);
+      api.line(true, 1);
+      for (const l of lines) {
+        font(21, 600);
+        y += Math.round(21 * s * 1.2);
+        g.textAlign = 'right';
+        let name = l.name;
+        const maxName = W - M - colQty - 26 * s;
+        while (g.measureText(name).width > maxName && name.length > 2) name = name.slice(0, -1);
+        g.fillText(name, W - M, y);
+        g.textAlign = 'center'; g.fillText('×' + l.qty, colQty, y);
+        g.direction = 'ltr'; g.textAlign = 'left';
+        g.fillText(money(l.amount ?? l.price * l.qty), colAmt, y);
+        g.direction = 'rtl';
+        if (l.amount === undefined) {
+          font(14);
+          y += Math.round(14 * s * 1.25);
+          g.textAlign = 'right';
+          g.fillText(`${money(l.price)} للواحد`, W - M, y);
+        }
+        y += Math.round(6 * s);
+      }
+    },
+    done() {
+      y += Math.round(30 * s);
+      const out = document.createElement('canvas');
+      out.width = W; out.height = y;
+      out.getContext('2d').drawImage(c, 0, 0);
+      return out;
+    },
+  };
+  return api;
+}
+
+const dots = (paper) => (Number(paper) === 80 ? 576 : 384);
+
+function header(p, settings) {
+  p.center(settings.name, 52, 700, RUQAA);
+  if (settings.tagline) p.center(settings.tagline, 17, 400);
+  p.ornament();
+}
+
+function footer(p, settings) {
+  p.line(true, 1);
+  if (settings.footer) p.center(settings.footer, 19, 600);
+  if (settings.phone) p.center(iso(settings.phone), 18, 400);
+  if (settings.address) p.wrap(settings.address, 15, 400, 'center');
+}
+
+export function renderOrder(order, settings) {
+  const p = pen(dots(settings.paper));
+  header(p, settings);
+  if (order.mode === 'hall') p.bar(`صالة · طاولة ${order.table}`, 24);
+  else p.bar(`سفري · ${order.fulfil === 'delivery' ? 'دلفري' : 'استلام من المطعم'}`, 23);
+
+  p.row('رقم الطلب', iso(`#${order.no}`), 20, 400, 700);
+  p.row('التاريخ', fmtDate(order.createdAt), 18);
+  p.row('وقت الطلب', fmtTime(order.createdAt), 18);
+  if (order.mode === 'takeaway') {
+    if (order.customer && order.customer.phone) p.row('رقم الزبون', iso(order.customer.phone), 20, 400, 700);
+    p.row('وقت التسليم', order.dueTime ? fmtTime(order.dueTime) : 'فوراً', 20, 400, 700);
+    if (order.fulfil === 'delivery' && order.customer && order.customer.address) {
+      p.wrap(`العنوان: ${order.customer.address}`, 18);
+    }
+  }
+  if (order.note) p.wrap(`ملاحظة: ${order.note}`, 18);
+
+  p.line(false, 2);
+  p.items(order.lines);
+  p.line(false, 3);
+  p.row('المجموع', money(order.total), 28, 700, 700, true);
+  if (order.debt) {
+    p.gap(4);
+    p.bar(`دين · ${order.debt.name}`, 21);
+    if (order.debt.phone) p.row('هاتف المدين', iso(order.debt.phone), 17);
+    p.row('تاريخ الدين', fmtDate(order.debt.date), 17);
+  }
+  footer(p, settings);
+  return p.done();
+}
+
+export function renderSummary(day, stats, settings) {
+  const p = pen(dots(settings.paper));
+  header(p, settings);
+  p.bar(`موجز اليوم · ${fmtDate(new Date(day + 'T12:00:00').getTime())}`, 22);
+  p.row('عدد الطلبات', String(stats.count), 20, 400, 700);
+  p.row('طلبات الصالة', `${stats.hallCount} · ${money(stats.hall)}`, 18);
+  p.row('طلبات السفري', `${stats.takeCount} · ${money(stats.take)}`, 18);
+  p.row('ديون اليوم', `${stats.debtCount} · ${money(stats.debt)}`, 18);
+  p.line(false, 2);
+  if (stats.items.length) p.items(stats.items);
+  p.line(false, 3);
+  p.row('إجمالي المبيعات', money(stats.total), 24, 700, 700, true);
+  p.row('المقبوض نقداً', money(stats.total - stats.debt), 20, 600, 700, true);
+  p.gap(6);
+  p.center(`طُبع ${fmtDate(Date.now())} ${fmtTime(Date.now())}`, 14);
+  return p.done();
+}
+
+export function renderTest(settings) {
+  const p = pen(dots(settings.paper));
+  header(p, settings);
+  p.bar('تجربة الطابعة', 22);
+  p.wrap('الطابعة متصلة وتعمل بشكل صحيح ✓', 20, 600, 'center');
+  p.row('عرض الورق', iso(`${settings.paper}mm`), 18);
+  return p.done();
+}
