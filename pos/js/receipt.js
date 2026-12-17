@@ -191,7 +191,8 @@ export function renderSummary(day, stats, settings) {
   p.bar(`موجز اليوم · ${fmtDate(new Date(day + 'T12:00:00').getTime())}`, 22);
   p.row('عدد الطلبات', String(stats.count), 20, 400, 700);
   p.row('طلبات الصالة', `${stats.hallCount} · ${money(stats.hall)}`, 18);
-  p.row('طلبات السفري', `${stats.takeCount} · ${money(stats.take)}`, 18);
+  p.row('سفري استلام', `${stats.pickupCount} · ${money(stats.pickup)}`, 18);
+  p.row('سفري دلفري', `${stats.deliveryCount} · ${money(stats.delivery)}`, 18);
   p.row('ديون اليوم', `${stats.debtCount} · ${money(stats.debt)}`, 18);
   p.line(false, 2);
   if (stats.items.length) p.items(stats.items);
