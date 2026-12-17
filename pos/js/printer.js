@@ -263,7 +263,7 @@ export function rasterize(canvas, kind = 'escpos', opts = {}) {
       for (let x = 0; x < w; x++) {
         const i = ((y0 + y) * w + x) * 4;
         const lum = px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
-        if (px[i + 3] > 128 && lum < 140) out[8 + y * bw + (x >> 3)] |= 0x80 >> (x & 7);
+        if (px[i + 3] > 128 && lum < 190) out[8 + y * bw + (x >> 3)] |= 0x80 >> (x & 7);
       }
     }
     chunks.push(out);

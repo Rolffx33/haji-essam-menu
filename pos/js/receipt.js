@@ -29,12 +29,19 @@ function pen(width) {
   const s = width / 384; // scale from the 58mm layout
   let y = Math.round(10 * s);
 
-  const font = (px, weight = 400, fam = FONT) => { g.font = `${weight} ${Math.round(px * s)}px ${fam}`; };
+  // thermal heads print thin strokes faintly: body text is never lighter than semi-bold
+  const font = (px, weight = 400, fam = FONT) => {
+    const w = fam === FONT ? (weight >= 600 ? 700 : 600) : weight;
+    g.font = `${w} ${Math.round(px * s)}px ${fam}`;
+  };
+  // larger text: +15%, never under 18px (58mm scale)
+  const Z = (px) => Math.max(18, Math.round(px * 1.15));
   const api = {
     g, W, M, s,
     get y() { return y; },
     gap(px) { y += Math.round(px * s); },
     center(text, px, weight, fam) {
+      if (!fam || fam === FONT) px = Z(px);
       font(px, weight, fam);
       g.textAlign = 'center';
       y += Math.round(px * s * 1.05);
@@ -43,6 +50,7 @@ function pen(width) {
     },
     // label on the right, value on the left
     row(label, value, px = 20, weight = 400, valueWeight = weight, ltr = false) {
+      px = Z(px);
       font(px, weight);
       y += Math.round(px * s * 1.15);
       g.textAlign = 'right'; g.fillText(label, W - M, y);
@@ -53,6 +61,7 @@ function pen(width) {
       y += Math.round(px * s * 0.3);
     },
     wrap(text, px = 20, weight = 400, align = 'right') {
+      px = Z(px);
       font(px, weight);
       g.textAlign = align;
       const x = align === 'center' ? W / 2 : W - M;
@@ -69,6 +78,7 @@ function pen(width) {
     },
     // white text on a black bar
     bar(text, px = 22) {
+      px = Z(px);
       font(px, 700);
       const h = Math.round(px * s * 1.7);
       y += Math.round(4 * s);
@@ -98,16 +108,16 @@ function pen(width) {
     },
     items(lines) {
       const colQty = W * 0.42, colAmt = M;
-      font(16, 700);
-      y += Math.round(16 * s * 1.2);
+      font(19, 700);
+      y += Math.round(19 * s * 1.2);
       g.textAlign = 'right'; g.fillText('الصنف', W - M, y);
       g.textAlign = 'center'; g.fillText('العدد', colQty, y);
       g.textAlign = 'left'; g.fillText('المبلغ', colAmt, y);
       y += Math.round(4 * s);
       api.line(true, 1);
       for (const l of lines) {
-        font(21, 600);
-        y += Math.round(21 * s * 1.2);
+        font(24, 700);
+        y += Math.round(24 * s * 1.2);
         g.textAlign = 'right';
         let name = l.name;
         const maxName = W - M - colQty - 26 * s;
@@ -118,8 +128,8 @@ function pen(width) {
         g.fillText(money(l.amount ?? l.price * l.qty), colAmt, y);
         g.direction = 'rtl';
         if (l.amount === undefined) {
-          font(14);
-          y += Math.round(14 * s * 1.25);
+          font(18);
+          y += Math.round(18 * s * 1.25);
           g.textAlign = 'right';
           g.fillText(`${money(l.price)} للواحد`, W - M, y);
         }
