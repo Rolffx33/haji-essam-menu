@@ -354,7 +354,7 @@ function seg(options, value, onpick) {
 function takeawayFields(d) {
   const reRender = () => render();
   const phone = h('label.field', null, h('span.f-ic', { html: I.phone }),
-    h('input', { type: 'tel', inputmode: 'tel', placeholder: 'رقم الزبون', value: d.phone, maxlength: 20, autocomplete: 'off',
+    h('input', { type: 'tel', inputmode: 'tel', placeholder: 'رقم الزبون (اختياري)', value: d.phone, maxlength: 20, autocomplete: 'off',
       oninput: (e) => { d.phone = cleanPhone(e.target.value); saveDrafts(); } }));
   const time = h('div.field-group', null,
     h('span.fg-label', null, h('span', { html: I.clock }), 'وقت التسليم'),
@@ -461,7 +461,6 @@ function validate(mode, d) {
   if (!d.lines.length) return 'الطلب فارغ';
   if (mode === 'takeaway') {
     if (d.due === 'at' && !/^\d{2}:\d{2}$/.test(d.dueAt)) return 'حدّد وقت التسليم';
-    if (d.fulfil === 'delivery' && !d.phone) return 'اكتب رقم الزبون للدلفري';
     if (d.debt && !d.debtName) return 'اكتب اسم الزبون لتسجيل الدين';
   }
   return '';

@@ -1,5 +1,5 @@
 // Offline cache: the cashier keeps working without internet.
-const VERSION = 'pos-v7';
+const VERSION = 'pos-v8';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/pos.css',
   'js/app.js', 'js/store.js', 'js/printer.js', 'js/receipt.js', 'js/data.js', 'js/icons.js', 'js/util.js',
