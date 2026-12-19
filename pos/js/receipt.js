@@ -25,7 +25,7 @@ function pen(width) {
   g.fillStyle = '#000'; g.strokeStyle = '#000';
   g.textBaseline = 'alphabetic';
   g.direction = 'rtl';
-  const W = width, M = Math.round(width * 0.03); // margin
+  const W = width, M = Math.round(width * 0.015); // margin
   const s = width / 384; // scale from the 58mm layout
   let y = Math.round(10 * s);
 
@@ -34,8 +34,8 @@ function pen(width) {
     const w = fam === FONT ? (weight >= 600 ? 700 : 600) : weight;
     g.font = `${w} ${Math.round(px * s)}px ${fam}`;
   };
-  // large text: +35%, never under 21px (58mm scale)
-  const Z = (px) => Math.max(21, Math.round(px * 1.35));
+  // large text: +60%, never under 25px (58mm scale)
+  const Z = (px) => Math.max(25, Math.round(px * 1.6));
   // shrink a size until the text fits the given width
   const fit = (text, px, weight, max, fam) => {
     for (; px > 14; px--) { font(px, weight, fam); if (g.measureText(text).width <= max) break; }
@@ -116,28 +116,30 @@ function pen(width) {
     },
     // each item on two lines: name and ×qty, then unit price and amount
     items(lines) {
-      font(22, 700);
-      y += Math.round(22 * s * 1.2);
+      font(25, 700);
+      y += Math.round(25 * s * 1.2);
       g.textAlign = 'right'; g.fillText('الصنف', W - M, y);
       g.textAlign = 'left'; g.fillText('العدد · المبلغ', M, y);
       y += Math.round(4 * s);
       api.line(true, 1);
       for (const l of lines) {
-        font(30, 700);
-        y += Math.round(30 * s * 1.2);
+        font(36, 700);
+        y += Math.round(36 * s * 1.2);
         const qty = '×' + l.qty;
         g.direction = 'ltr'; g.textAlign = 'left'; g.fillText(qty, M, y); g.direction = 'rtl';
         const maxName = W - 2 * M - g.measureText(qty).width - 14 * s;
         let name = l.name;
         while (g.measureText(name).width > maxName && name.length > 2) name = name.slice(0, -1);
         g.textAlign = 'right'; g.fillText(name, W - M, y);
-        font(28, 700);
-        y += Math.round(28 * s * 1.25);
+        font(33, 700);
+        y += Math.round(33 * s * 1.25);
         g.direction = 'ltr'; g.textAlign = 'left';
-        g.fillText(money(l.amount ?? l.price * l.qty), M, y);
+        const amt = money(l.amount ?? l.price * l.qty);
+        g.fillText(amt, M, y);
+        const room = W - 2 * M - g.measureText(amt).width - 16 * s;
         g.direction = 'rtl';
         if (l.amount === undefined) {
-          font(23, 600);
+          fit(`${money(l.price)} للواحد`, 26, 600, room);
           g.textAlign = 'right';
           g.fillText(`${money(l.price)} للواحد`, W - M, y);
         }
@@ -159,7 +161,7 @@ function pen(width) {
 const dots = (paper) => ({ 50: 376, 58: 384, 80: 576 }[Number(paper)] || 384);
 
 function header(p, settings) {
-  p.center(settings.name, 52, 700, RUQAA);
+  p.center(settings.name, 62, 700, RUQAA);
   if (settings.tagline) p.center(settings.tagline, 17, 400);
   p.ornament();
 }
