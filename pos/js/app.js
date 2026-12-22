@@ -9,6 +9,7 @@ import { h, $, money, num, dayKey, fmtDate, fmtTime, timeToday, uid, cleanPhone,
    state
    ============================================================ */
 const S = {
+  edit: null, // { order, mode, d, prices, extra } while an archived order is being edited
   settings: { ...DEFAULT_SETTINGS },
   menu: DEFAULT_MENU,
   drafts: { hall: {}, takeaway: null },
@@ -52,10 +53,16 @@ function saveDrafts() {
   saveTimer = setTimeout(() => store.setState('drafts', S.drafts).catch(() => toast('تعذّر حفظ الطلب المفتوح', 'err')), 250);
 }
 
-const itemById = (id) => S.menu.items.find((i) => i.id === id);
-const priceOf = (item, mode) => Number(item[mode === 'hall' ? 'hall' : 'takeaway']) || 0;
+const editing = () => !!S.edit && route().name === 'edit';
+const itemById = (id) => S.menu.items.find((i) => i.id === id) || (editing() ? S.edit.extra[id] : undefined);
+// an edited order keeps the prices it was sold at; newly added items take today's price
+const priceOf = (item, mode) => {
+  if (editing() && S.edit.prices[item.id] !== undefined) return S.edit.prices[item.id];
+  return Number(item[mode === 'hall' ? 'hall' : 'takeaway']) || 0;
+};
 
 function draftFor(mode, table) {
+  if (table === EDIT) return S.edit.d;
   if (mode === 'takeaway') return S.drafts.takeaway;
   if (!S.drafts.hall[table]) S.drafts.hall[table] = { lines: [], openedAt: 0, note: '' };
   return S.drafts.hall[table];
@@ -139,14 +146,14 @@ function confirmBox(title, text, okLabel, danger = false) {
    ============================================================ */
 function route() {
   const p = (location.hash || '#/home').slice(2).split('/');
-  const name = ['home', 'hall', 'takeaway', 'archive', 'settings'].includes(p[0]) ? p[0] : 'home';
+  const name = ['home', 'hall', 'takeaway', 'archive', 'settings', 'edit'].includes(p[0]) ? p[0] : 'home';
   const table = name === 'hall' && TABLES.includes(p[1]) ? p[1] : null;
   return { name, table };
 }
 const go = (hash) => { if (location.hash !== hash) location.hash = hash; else render(); };
 function goBack() {
   const r = route();
-  if (r.name === 'hall' && r.table) go('#/hall'); else go('#/home');
+  if (r.name === 'hall' && r.table) go('#/hall'); else if (r.name === 'edit') go('#/archive'); else go('#/home');
 }
 window.addEventListener('hashchange', () => { closeModal(); S.sheetOpen = false; S.selecting = false; S.selected.clear(); render(); });
 
@@ -164,6 +171,7 @@ function render() {
   else if (r.name === 'hall') viewOrder('hall', r.table);
   else if (r.name === 'takeaway') viewOrder('takeaway');
   else if (r.name === 'archive') viewArchive();
+  else if (r.name === 'edit') { if (S.edit) viewOrder(S.edit.mode, EDIT); else { go('#/archive'); return; } }
   else if (r.name === 'settings') viewSettings();
   view.scrollTop = keep ? keep.v : 0;
   if (keep) { const l = $('.panel-scroll'); if (l) l.scrollTop = keep.l; const m = $('.menu-col'); if (m) m.scrollTop = keep.m; }
@@ -259,9 +267,9 @@ function viewOrder(mode, table) {
   view.append(h('section.order-screen', null,
     h('div.menu-col', null,
       h('div.page-title', null,
-        h('h2', { text: mode === 'hall' ? `طاولة ${table}` : 'طلب سفري' }),
+        h('h2', { text: table === EDIT ? `تعديل الطلب \u2066#${S.edit.order.no}\u2069` : mode === 'hall' ? `طاولة ${table}` : 'طلب سفري' }),
         h('span.dash'),
-        h('span.price-note', { text: mode === 'hall' ? 'أسعار الصالة' : 'أسعار السفري' })),
+        h('span.price-note', { text: table === EDIT ? (mode === 'hall' ? `صالة · ${S.edit.order.table}` : 'سفري') : mode === 'hall' ? 'أسعار الصالة' : 'أسعار السفري' })),
       tabs, grid),
     panel,
     sheetBar));
@@ -273,6 +281,7 @@ function setQty(mode, table, id, qty) {
   if (qty <= 0) { if (i >= 0) d.lines.splice(i, 1); }
   else if (i >= 0) d.lines[i].qty = qty;
   else d.lines.push({ id, qty });
+  if (table === EDIT) return;
   if (mode === 'hall') {
     if (d.lines.length && !d.openedAt) d.openedAt = Date.now();
     if (!d.lines.length) delete S.drafts.hall[table];
@@ -337,8 +346,9 @@ function orderPanel(mode, table, d) {
   const fields = mode === 'takeaway' ? takeawayFields(d) : null;
   const head = h('div.panel-head', null,
     h('button.sheet-close', { 'aria-label': 'إخفاء الطلب', html: I.close, onclick: () => { S.sheetOpen = false; app.classList.remove('sheet'); } }),
-    h('h3', { text: mode === 'hall' ? `طلب الطاولة ${table}` : 'طلب السفري' }),
-    mode === 'hall' && d.openedAt ? h('span.muted', null, h('span', { html: I.clock }), ` فُتحت ${fmtTime(d.openedAt)}`) : null,
+    h('h3', { text: table === EDIT ? `تعديل الطلب \u2066#${S.edit.order.no}\u2069` : mode === 'hall' ? `طلب الطاولة ${table}` : 'طلب السفري' }),
+    table === EDIT ? h('span.muted', null, h('span', { html: I.clock }), ` طُبع ${fmtTime(S.edit.order.createdAt)}`) : null,
+    mode === 'hall' && table !== EDIT && d.openedAt ? h('span.muted', null, h('span', { html: I.clock }), ` فُتحت ${fmtTime(d.openedAt)}`) : null,
     h('div.orn', { html: ORNAMENT }));
 
   const note = h('label.field.compact', null, h('span.f-ic', { html: I.note }),
@@ -349,6 +359,11 @@ function orderPanel(mode, table, d) {
     h('div.panel-scroll', null, list, h('div.panel-fields', null, fields, note)),
     h('div.panel-foot', null,
       h('div.total', null, h('span', { text: 'المجموع' }), h('b', { text: money(total) })),
+      table === EDIT ? h('div.row-btns', null,
+        h('button.btn.gold.wide.print-btn', { disabled: !d.lines.length, onclick: () => saveEdit(true) },
+          h('span', { html: I.print }), 'حفظ التعديل وطباعة'),
+        h('button.btn.ghost', { 'aria-label': 'حفظ بدون طباعة', title: 'حفظ بدون طباعة', html: I.check, disabled: !d.lines.length, onclick: () => saveEdit(false) }),
+        h('button.btn.ghost', { 'aria-label': 'إلغاء التعديل', title: 'إلغاء التعديل', html: I.close, onclick: cancelEdit })) :
       h('div.row-btns', null,
         h('button.btn.gold.wide.print-btn', { disabled: !d.lines.length, onclick: () => finalize(mode, table) },
           h('span', { html: I.print }), 'طباعة وحفظ'),
@@ -522,6 +537,78 @@ async function finalize(mode, table) {
   }
 }
 
+/* ---------- edit an order after printing ---------- */
+const EDIT = '@edit';
+const hhmm = (t) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+function startEdit(o) {
+  const prices = {}, extra = {};
+  for (const l of o.lines) {
+    prices[l.id] = l.price;
+    if (!S.menu.items.some((i) => i.id === l.id)) extra[l.id] = { id: l.id, cat: '', name: l.name, en: '', img: '', hall: l.price, takeaway: l.price, on: false };
+  }
+  const d = { lines: o.lines.map((l) => ({ id: l.id, qty: l.qty })), note: o.note || '' };
+  if (o.mode === 'takeaway') {
+    Object.assign(d, {
+      phone: (o.customer && o.customer.phone) || '', address: (o.customer && o.customer.address) || '',
+      fulfil: o.fulfil || 'pickup', due: o.dueTime ? 'at' : 'now', dueAt: o.dueTime ? hhmm(o.dueTime) : '',
+      debt: !!o.debt, debtName: o.debt ? o.debt.name : '', debtPhone: o.debt ? o.debt.phone || '' : '',
+    });
+  }
+  S.edit = { order: o, mode: o.mode, d, prices, extra };
+  closeModal();
+  go('#/edit');
+}
+
+async function cancelEdit() {
+  if (!S.edit) return;
+  if (!(await confirmBox('إلغاء التعديل؟', 'يبقى الطلب كما كان قبل التعديل.', 'إلغاء التعديل', true))) return;
+  S.edit = null; S.sheetOpen = false; app.classList.remove('sheet');
+  go('#/archive');
+}
+
+async function saveEdit(print) {
+  if (busy || !S.edit) return;
+  const { order: o, mode, d } = S.edit;
+  const err = validate(mode, d);
+  if (err) { toast(err, 'err'); return; }
+  busy = true;
+  try {
+    const how = print ? await ensurePrinter() : 'none';
+    if (!how) return;
+    const lines = d.lines.map((l) => { const it = itemById(l.id); return it ? { id: it.id, name: it.name, price: priceOf(it, mode), qty: l.qty } : null; }).filter(Boolean);
+    const now = Date.now();
+    o.lines = lines;
+    o.total = lines.reduce((a, l) => a + l.price * l.qty, 0);
+    o.note = d.note || '';
+    if (mode === 'takeaway') {
+      o.customer = { phone: d.phone, address: d.fulfil === 'delivery' ? d.address : '' };
+      o.fulfil = d.fulfil;
+      if (d.due !== 'at') o.dueTime = null;
+      else if (!o.dueTime || hhmm(o.dueTime) !== d.dueAt) {
+        // the chosen time on the order's own day (or the next morning, as when it was taken)
+        const [hh, mm] = d.dueAt.split(':').map(Number);
+        const t = new Date(o.createdAt); t.setHours(hh, mm, 0, 0);
+        if (t.getTime() < o.createdAt - 3600e3) t.setDate(t.getDate() + 1);
+        o.dueTime = t.getTime();
+      }
+      if (d.debt) {
+        if (o.debt) { o.debt.name = d.debtName; o.debt.phone = d.debtPhone || d.phone; }
+        else o.debt = { name: d.debtName, phone: d.debtPhone || d.phone, date: now, paid: false, paidAt: null };
+      } else if (o.debt && !o.debt.paid) delete o.debt;
+    }
+    o.editedAt = now;
+    o.edits = (o.edits || 0) + 1;
+    await store.putOrder(o);
+    S.edit = null; S.sheetOpen = false; app.classList.remove('sheet');
+    go('#/archive');
+    if (how === 'none') toast(`حُفظ تعديل الطلب #${o.no}`);
+    else await printOrder(o, how);
+  } finally {
+    busy = false;
+  }
+}
+
 async function printOrder(order, how) {
   await fontsReady();
   const canvas = renderOrder(order, S.settings);
@@ -597,7 +684,8 @@ function orderCard(o, onChange) {
     h('span.oc-body', null,
       h('span.oc-top', null, modeTag(o), h('span.muted', { text: fmtTime(o.createdAt) }),
         o.debt ? h('span.tag.debt' + (o.debt.paid ? '.paid' : ''), { text: o.debt.paid ? 'دين مسدد' : `دين · ${o.debt.name}` }) : null,
-        o.canceled ? h('span.tag.cancel', { text: 'ملغى' }) : null),
+        o.canceled ? h('span.tag.cancel', { text: 'ملغى' }) : null,
+        o.editedAt ? h('span.tag.edited', { text: 'معدّل' }) : null),
       h('span.oc-items', { text: orderSummaryText(o) })),
     h('b.oc-total', { text: money(o.total) }));
 }
@@ -607,6 +695,7 @@ function orderModal(o, onChange) {
     ['رقم الطلب', `#${o.no}`],
     ['التاريخ', `${fmtDate(o.createdAt)} · ${fmtTime(o.createdAt)}`],
   ];
+  if (o.editedAt) rows.push(['آخر تعديل', `${fmtDate(o.editedAt)} · ${fmtTime(o.editedAt)}`]);
   if (o.mode === 'takeaway') {
     rows.push(['نوع الطلب', o.fulfil === 'delivery' ? 'دلفري' : 'يستلم من المطعم']);
     if (o.customer.phone) rows.push(['رقم الزبون', o.customer.phone]);
@@ -630,6 +719,7 @@ function orderModal(o, onChange) {
     o.canceled ? h('p.warn', { text: 'هذا الطلب ملغى ولا يدخل في الحساب' }) : null,
     h('div.col-btns', null,
       h('button.btn.gold', { onclick: () => { closeModal(); reprint(o); } }, h('span', { html: I.print }), 'إعادة الطباعة'),
+      !o.canceled ? h('button.btn.ghost', { onclick: () => startEdit(o) }, h('span', { html: I.note }), 'تعديل الطلب') : null,
       o.debt && !o.debt.paid && !o.canceled ? h('button.btn.ghost', { onclick: async () => {
         if (await confirmBox('تسديد الدين', `تأكيد استلام ${money(o.total)} من ${o.debt.name}؟`, 'تم التسديد')) {
           await upd((x) => { x.debt.paid = true; x.debt.paidAt = Date.now(); }, 'سُجّل تسديد الدين');

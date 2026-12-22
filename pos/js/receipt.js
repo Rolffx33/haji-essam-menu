@@ -182,6 +182,7 @@ export function renderOrder(order, settings) {
   p.row('رقم الطلب', iso(`#${order.no}`), 20, 400, 700);
   p.row('التاريخ', fmtDate(order.createdAt), 18);
   p.row('وقت الطلب', fmtTime(order.createdAt), 18);
+  if (order.editedAt) p.row('طلب معدّل', fmtTime(order.editedAt), 18, 600, 700);
   if (order.mode === 'takeaway') {
     if (order.customer && order.customer.phone) p.row('رقم الزبون', iso(order.customer.phone), 20, 400, 700);
     p.row('وقت التسليم', order.dueTime ? fmtTime(order.dueTime) : 'فوراً', 20, 400, 700);

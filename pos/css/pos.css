@@ -348,6 +348,7 @@ input.time { height: 44px; border-radius: 13px; border: 1px solid var(--line); b
 .tag.debt { background: rgba(219, 110, 88, .14); color: #F0A090; }
 .tag.debt.paid { background: rgba(141, 186, 131, .12); color: var(--green); }
 .tag.cancel { background: rgba(255, 255, 255, .08); color: var(--muted); }
+.tag.edited { background: rgba(217, 168, 82, .14); color: var(--gold); }
 .debt-ic { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: rgba(219, 110, 88, .12); color: var(--red); flex: none; }
 .debt-card .oc-body b { font-size: 15.5px; }
 .debt-card .muted { font-size: 12.5px; }
