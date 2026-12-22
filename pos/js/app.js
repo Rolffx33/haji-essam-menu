@@ -1,7 +1,7 @@
 import * as store from './store.js';
 import * as printer from './printer.js';
 import { renderOrder, renderSummary, renderTest, fontsReady } from './receipt.js';
-import { DEFAULT_MENU, DEFAULT_SETTINGS, TABLES } from './data.js';
+import { DEFAULT_MENU, DEFAULT_SETTINGS, TABLES, MENU_ADDITIONS } from './data.js';
 import { I, ORNAMENT, DIAMOND } from './icons.js';
 import { h, $, money, num, dayKey, fmtDate, fmtTime, timeToday, uid, cleanPhone, cleanText } from './util.js';
 
@@ -27,6 +27,20 @@ const emptyTakeaway = () => ({ lines: [], phone: '', due: 'now', dueAt: '', fulf
 async function loadAll() {
   S.settings = { ...DEFAULT_SETTINGS, ...(await store.getState('settings', {})) };
   S.menu = await store.getState('menu', DEFAULT_MENU);
+  // add new default items once to a saved menu (an item the owner later deletes stays deleted)
+  const rev = await store.getState('menuRev', 1);
+  const add = MENU_ADDITIONS.filter((m) => m.rev > rev);
+  if (add.length) {
+    for (const m of add) {
+      if (S.menu.items.some((it) => it.id === m.id)) continue;
+      const item = DEFAULT_MENU.items.find((it) => it.id === m.id);
+      if (!item) continue;
+      const at = S.menu.items.findIndex((it) => it.id === m.after);
+      S.menu.items.splice(at < 0 ? S.menu.items.length : at + 1, 0, { ...item });
+    }
+    await store.setState('menu', S.menu);
+    await store.setState('menuRev', Math.max(...add.map((m) => m.rev)));
+  }
   S.drafts = await store.getState('drafts', { hall: {}, takeaway: null });
   if (!S.drafts.takeaway) S.drafts.takeaway = emptyTakeaway();
   S.counter = await store.getState('counter', { day: '', n: 0 });

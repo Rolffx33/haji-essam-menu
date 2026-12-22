@@ -12,9 +12,13 @@ export const DEFAULT_MENU = {
     { id: 'nafar', cat: 'kebab', name: 'نفر كباب', en: 'Kebab Portion', hall: 10000, takeaway: 10000, img: 'img/nafar-kebab.webp', on: true },
     { id: 'nuskilo', cat: 'kebab', name: 'نص كيلو كباب', en: 'Half Kilo Kebab', hall: 15000, takeaway: 12000, img: 'img/nus-kilo-kebab.webp', on: true },
     { id: 'kilo', cat: 'kebab', name: 'كيلو كباب', en: 'Kilo Kebab', hall: 30000, takeaway: 24000, img: 'img/kilo-kebab.webp', on: true },
+    { id: 'shishkilo', cat: 'kebab', name: 'شيش على الكيلو', en: 'Shish with the Kilo', hall: 2000, takeaway: 2000, img: 'img/shish-kebab.webp', on: true },
     { id: 'laban', cat: 'drinks', name: 'لبن', en: 'Laban', hall: 500, takeaway: 500, img: 'img/laban.webp', on: true },
   ],
 };
+
+// Items added in later versions: put into menus already saved on a device (once).
+export const MENU_ADDITIONS = [{ rev: 2, id: 'shishkilo', after: 'kilo' }];
 
 export const TABLES = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9'];
 
