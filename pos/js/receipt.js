@@ -114,36 +114,26 @@ function pen(width) {
       for (const dx of [-r - 5 * s, r + 5 * s]) { g.beginPath(); g.arc(cx + dx, y, 2 * s, 0, 7); g.fill(); }
       y += Math.round(10 * s);
     },
-    // each item on two lines: name and ×qty, then unit price and amount
+    // one line per item: "2 نص كباب" on the right, its amount on the left
     items(lines) {
       font(25, 700);
       y += Math.round(25 * s * 1.2);
       g.textAlign = 'right'; g.fillText('الصنف', W - M, y);
-      g.textAlign = 'left'; g.fillText('العدد · المبلغ', M, y);
+      g.textAlign = 'left'; g.fillText('المبلغ', M, y);
       y += Math.round(4 * s);
       api.line(true, 1);
       for (const l of lines) {
-        font(36, 700);
-        y += Math.round(36 * s * 1.2);
-        const qty = '×' + l.qty;
-        g.direction = 'ltr'; g.textAlign = 'left'; g.fillText(qty, M, y); g.direction = 'rtl';
-        const maxName = W - 2 * M - g.measureText(qty).width - 14 * s;
-        let name = l.name;
-        while (g.measureText(name).width > maxName && name.length > 2) name = name.slice(0, -1);
-        g.textAlign = 'right'; g.fillText(name, W - M, y);
-        font(33, 700);
-        y += Math.round(33 * s * 1.25);
-        g.direction = 'ltr'; g.textAlign = 'left';
         const amt = money(l.amount ?? l.price * l.qty);
-        g.fillText(amt, M, y);
+        font(30, 700);
         const room = W - 2 * M - g.measureText(amt).width - 16 * s;
-        g.direction = 'rtl';
-        if (l.amount === undefined) {
-          fit(`${money(l.price)} للواحد`, 26, 600, room);
-          g.textAlign = 'right';
-          g.fillText(`${money(l.price)} للواحد`, W - M, y);
-        }
-        y += Math.round(10 * s);
+        let label = `${l.qty} ${l.name}`;
+        fit(label, 36, 700, room);
+        while (g.measureText(label).width > room && label.length > 3) label = label.slice(0, -1);
+        y += Math.round(36 * s * 1.25);
+        g.textAlign = 'right'; g.fillText(label, W - M, y);
+        font(30, 700);
+        g.direction = 'ltr'; g.textAlign = 'left'; g.fillText(amt, M, y); g.direction = 'rtl';
+        y += Math.round(8 * s);
       }
     },
     done() {
@@ -173,10 +163,10 @@ function footer(p, settings) {
   if (settings.address) p.wrap(settings.address, 15, 400, 'center');
 }
 
-// The order comes first (what was ordered and the total), then the details,
-// then the restaurant's name and contact at the end.
+// Restaurant name, then the order (what was ordered and the total), then the details.
 export function renderOrder(order, settings) {
   const p = pen(dots(settings.paper));
+  header(p, settings);
   if (order.mode === 'hall') p.bar(`صالة · طاولة ${order.table}`, 24);
   else p.bar(`سفري · ${order.fulfil === 'delivery' ? 'دلفري' : 'استلام من المطعم'}`, 23);
   p.row('رقم الطلب', iso(`#${order.no}`), 22, 700, 700);
@@ -205,11 +195,6 @@ export function renderOrder(order, settings) {
     p.row('تاريخ الدين', fmtDate(order.debt.date), 17);
   }
 
-  p.gap(10);
-  p.ornament();
-  p.gap(14);
-  p.center(settings.name, 50, 700, RUQAA);
-  if (settings.tagline) p.center(settings.tagline, 17, 400);
   footer(p, settings);
   return p.done();
 }
