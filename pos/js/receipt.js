@@ -297,9 +297,9 @@ function header(p, settings) {
 
 function footer(p, settings) {
   p.line(true, 1);
-  if (settings.footer) p.center(settings.footer, 19, 700);
-  if (settings.phone) p.center(iso(settings.phone), 19, 700);
-  if (settings.address) p.wrap(settings.address, 16, 600, 'center');
+  if (settings.footer) p.center(settings.footer, 16, 600);
+  if (settings.phone) p.center(iso(settings.phone), 16, 600);
+  if (settings.address) p.wrap(settings.address, 14, 600, 'center');
 }
 
 // Restaurant name, then the order (what was ordered and the total), then the details.
@@ -354,8 +354,8 @@ export function renderOrder(order, settings, imgs) {
   p.line(false, 2);
   p.items(order.lines, imgs);
   p.line(false, 3);
-  p.row('المجموع', money(order.total), 24, 700, 700, true);
-  if (order.note) { p.gap(4); p.wrap(`ملاحظة: ${order.note}`, 22, 700); }
+  p.row('المجموع', money(order.total), 20, 700, 700, true);
+  if (order.note) { p.gap(4); p.wrap(`ملاحظة: ${order.note}`, 18, 700); }
 
   p.line(true, 1);
   p.row('التاريخ', fmtDate(order.createdAt), 18, 600, 700);
