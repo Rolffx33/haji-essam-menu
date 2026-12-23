@@ -1,6 +1,6 @@
 import * as store from './store.js';
 import * as printer from './printer.js';
-import { renderOrder, renderSummary, renderTest, fontsReady } from './receipt.js';
+import { renderOrder, renderSummary, renderTest, fontsReady, loadImages } from './receipt.js';
 import { DEFAULT_MENU, DEFAULT_SETTINGS, TABLES, MENU_ADDITIONS } from './data.js';
 import { I, ORNAMENT, DIAMOND } from './icons.js';
 import { h, $, money, num, dayKey, fmtDate, fmtTime, timeToday, uid, cleanPhone, cleanText } from './util.js';
@@ -611,7 +611,11 @@ async function saveEdit(print) {
 
 async function printOrder(order, how) {
   await fontsReady();
-  const canvas = renderOrder(order, S.settings);
+  let imgs = null;
+  if (S.settings.receiptImages !== false) {
+    imgs = await loadImages(order.lines, (id) => { const it = S.menu.items.find((i) => i.id === id); return it && it.img; });
+  }
+  const canvas = renderOrder(order, S.settings, imgs);
   if (how === 'none') { toast(`حُفظ الطلب #${order.no} في الأرشيف`); return; }
   if (how === 'system') { systemPrint(canvas); toast(`حُفظ الطلب #${order.no} في الأرشيف`); return; }
   try {
@@ -894,6 +898,9 @@ function viewSettings() {
         h('button.btn.ghost.sm', { text: 'تحريك لليمين', onclick: async () => { S.settings.offset = Math.min(20, (Number(S.settings.offset) || 0) + 1); await saveSettings(); render(); } }),
         h('b.offset-val', { text: Number(S.settings.offset) ? `${Math.abs(S.settings.offset)} ملم ${S.settings.offset > 0 ? 'لليمين' : 'لليسار'}` : 'في المنتصف' }),
         h('button.btn.ghost.sm', { text: 'تحريك لليسار', onclick: async () => { S.settings.offset = Math.max(-20, (Number(S.settings.offset) || 0) - 1); await saveSettings(); render(); } }))),
+    h('label.switch', null,
+      h('input', { type: 'checkbox', checked: S.settings.receiptImages !== false, onchange: async (e) => { S.settings.receiptImages = e.target.checked; await saveSettings(); } }),
+      h('span.track'), h('span', { html: I.image }), h('span', { text: 'صور الأصناف في الوصل' })),
     h('div.field-group', null, h('span.fg-label', { text: 'غمق الطباعة (طابعات Phomemo)' }),
       seg([[6, 'فاتح'], [10, 'عادي'], [14, 'غامق']], Number(S.settings.density) || 10, async (v) => { S.settings.density = v; await saveSettings(); render(); })),
     on ? h('p.muted.small', { text: `نوع الطابعة: ${printer.profile().label}` }) : null,

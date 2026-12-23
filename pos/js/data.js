@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS = {
   paper: 50, // mm: 50, 58 or 80
   media: 'roll', // 'roll' (continuous) or 'label' (labels with gaps) — Phomemo printers
   offset: 0, // mm, shifts the print left/right
+  receiptImages: true, // dish pictures next to each item on the receipt
   density: 10, // 1-15, Phomemo darkness
   autoLock: 30, // minutes, 0 = never
 };
