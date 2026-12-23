@@ -173,16 +173,24 @@ function footer(p, settings) {
   if (settings.address) p.wrap(settings.address, 15, 400, 'center');
 }
 
+// The order comes first (what was ordered and the total), then the details,
+// then the restaurant's name and contact at the end.
 export function renderOrder(order, settings) {
   const p = pen(dots(settings.paper));
-  header(p, settings);
   if (order.mode === 'hall') p.bar(`صالة · طاولة ${order.table}`, 24);
   else p.bar(`سفري · ${order.fulfil === 'delivery' ? 'دلفري' : 'استلام من المطعم'}`, 23);
+  p.row('رقم الطلب', iso(`#${order.no}`), 22, 700, 700);
+  if (order.editedAt) p.row('طلب معدّل', fmtTime(order.editedAt), 18, 600, 700);
 
-  p.row('رقم الطلب', iso(`#${order.no}`), 20, 400, 700);
+  p.line(false, 2);
+  p.items(order.lines);
+  p.line(false, 3);
+  p.row('المجموع', money(order.total), 28, 700, 700, true);
+  if (order.note) { p.gap(4); p.wrap(`ملاحظة: ${order.note}`, 20, 700); }
+
+  p.line(true, 1);
   p.row('التاريخ', fmtDate(order.createdAt), 18);
   p.row('وقت الطلب', fmtTime(order.createdAt), 18);
-  if (order.editedAt) p.row('طلب معدّل', fmtTime(order.editedAt), 18, 600, 700);
   if (order.mode === 'takeaway') {
     if (order.customer && order.customer.phone) p.row('رقم الزبون', iso(order.customer.phone), 20, 400, 700);
     p.row('وقت التسليم', order.dueTime ? fmtTime(order.dueTime) : 'فوراً', 20, 400, 700);
@@ -190,18 +198,18 @@ export function renderOrder(order, settings) {
       p.wrap(`العنوان: ${order.customer.address}`, 18);
     }
   }
-  if (order.note) p.wrap(`ملاحظة: ${order.note}`, 18);
-
-  p.line(false, 2);
-  p.items(order.lines);
-  p.line(false, 3);
-  p.row('المجموع', money(order.total), 28, 700, 700, true);
   if (order.debt) {
     p.gap(4);
     p.bar(`دين · ${order.debt.name}`, 21);
     if (order.debt.phone) p.row('هاتف المدين', iso(order.debt.phone), 17);
     p.row('تاريخ الدين', fmtDate(order.debt.date), 17);
   }
+
+  p.gap(10);
+  p.ornament();
+  p.gap(14);
+  p.center(settings.name, 50, 700, RUQAA);
+  if (settings.tagline) p.center(settings.tagline, 17, 400);
   footer(p, settings);
   return p.done();
 }
