@@ -104,7 +104,7 @@ function pen(width, scaleWidth = width) {
         font(px, weight); const a = g.measureText(label).width;
         font(px, valueWeight); if (a + g.measureText(value).width + 14 * s <= W - 2 * M) break;
       }
-      if (px < want * 0.88) {
+      if (px < want * (ltr ? 0.88 : 0.72)) {
         // too long for one line: label, then the value under it at full size
         px = fit(label, want, weight, W - 2 * M);
         y += Math.round(px * s * 1.15);
@@ -297,9 +297,9 @@ function header(p, settings) {
 
 function footer(p, settings) {
   p.line(true, 1);
-  if (settings.footer) p.center(settings.footer, 22, 700);
-  if (settings.phone) p.center(iso(settings.phone), 22, 700);
-  if (settings.address) p.wrap(settings.address, 18, 600, 'center');
+  if (settings.footer) p.center(settings.footer, 19, 700);
+  if (settings.phone) p.center(iso(settings.phone), 19, 700);
+  if (settings.address) p.wrap(settings.address, 16, 600, 'center');
 }
 
 // Restaurant name, then the order (what was ordered and the total), then the details.
@@ -358,20 +358,20 @@ export function renderOrder(order, settings, imgs) {
   if (order.note) { p.gap(4); p.wrap(`ملاحظة: ${order.note}`, 22, 700); }
 
   p.line(true, 1);
-  p.row('التاريخ', fmtDate(order.createdAt), 21, 700, 700);
-  p.row('وقت الطلب', fmtTime(order.createdAt), 21, 700, 700);
+  p.row('التاريخ', fmtDate(order.createdAt), 18, 600, 700);
+  p.row('وقت الطلب', fmtTime(order.createdAt), 18, 600, 700);
   if (order.mode === 'takeaway') {
-    if (order.customer && order.customer.phone) p.row('رقم الزبون', iso(order.customer.phone), 23, 700, 700);
-    p.row('وقت التسليم', order.dueTime ? fmtTime(order.dueTime) : 'فوراً', 23, 700, 700);
+    if (order.customer && order.customer.phone) p.row('رقم الزبون', iso(order.customer.phone), 19, 600, 700);
+    p.row('وقت التسليم', order.dueTime ? fmtTime(order.dueTime) : 'فوراً', 19, 600, 700);
     if (order.fulfil === 'delivery' && order.customer && order.customer.address) {
-      p.wrap(`العنوان: ${order.customer.address}`, 21, 700);
+      p.wrap(`العنوان: ${order.customer.address}`, 18, 600);
     }
   }
   if (order.debt) {
     p.gap(4);
     p.bar(`دين · ${order.debt.name}`, 21);
-    if (order.debt.phone) p.row('هاتف المدين', iso(order.debt.phone), 20, 700, 700);
-    p.row('تاريخ الدين', fmtDate(order.debt.date), 20, 700, 700);
+    if (order.debt.phone) p.row('هاتف المدين', iso(order.debt.phone), 17, 600, 700);
+    p.row('تاريخ الدين', fmtDate(order.debt.date), 17, 600, 700);
   }
 
   footer(p, settings);
