@@ -98,10 +98,25 @@ function pen(width, scaleWidth = width) {
     },
     // label on the right, value on the left
     row(label, value, px = 20, weight = 400, valueWeight = weight, ltr = false) {
-      px = Z(px);
+      const want = Z(px);
+      px = want;
       for (; px > 14; px--) {
         font(px, weight); const a = g.measureText(label).width;
         font(px, valueWeight); if (a + g.measureText(value).width + 14 * s <= W - 2 * M) break;
+      }
+      if (px < want * 0.88) {
+        // too long for one line: label, then the value under it at full size
+        px = fit(label, want, weight, W - 2 * M);
+        y += Math.round(px * s * 1.15);
+        g.textAlign = 'right'; g.fillText(label, W - M, y);
+        px = fit(value, want, valueWeight, W - 2 * M);
+        y += Math.round(px * s * 1.2);
+        g.textAlign = ltr ? 'left' : 'right';
+        if (ltr) g.direction = 'ltr';
+        g.fillText(value, ltr ? M : W - M, y);
+        g.direction = 'rtl';
+        y += Math.round(px * s * 0.3);
+        return;
       }
       font(px, weight);
       y += Math.round(px * s * 1.15);
@@ -276,15 +291,15 @@ const dots = (paper) => ({ 50: 376, 58: 384, 80: 576 }[Number(paper)] || 384);
 
 function header(p, settings) {
   p.center(settings.name, 62, 700, RUQAA);
-  if (settings.tagline) p.center(settings.tagline, 17, 400);
+  if (settings.tagline) p.center(settings.tagline, 20, 400);
   p.ornament();
 }
 
 function footer(p, settings) {
   p.line(true, 1);
-  if (settings.footer) p.center(settings.footer, 19, 600);
-  if (settings.phone) p.center(iso(settings.phone), 18, 400);
-  if (settings.address) p.wrap(settings.address, 15, 400, 'center');
+  if (settings.footer) p.center(settings.footer, 24, 700);
+  if (settings.phone) p.center(iso(settings.phone), 24, 700);
+  if (settings.address) p.wrap(settings.address, 20, 600, 'center');
 }
 
 // Restaurant name, then the order (what was ordered and the total), then the details.
@@ -333,30 +348,30 @@ export function renderOrder(order, settings, imgs) {
   header(p, settings);
   if (order.mode === 'hall') p.bar(`صالة · طاولة ${order.table}`, 24);
   else p.bar(`سفري · ${order.fulfil === 'delivery' ? 'دلفري' : 'استلام من المطعم'}`, 23);
-  p.row('رقم الطلب', iso(`#${order.no}`), 22, 700, 700);
-  if (order.editedAt) p.row('طلب معدّل', fmtTime(order.editedAt), 18, 600, 700);
+  p.row('رقم الطلب', iso(`#${order.no}`), 26, 700, 700);
+  if (order.editedAt) p.row('طلب معدّل', fmtTime(order.editedAt), 23, 700, 700);
 
   p.line(false, 2);
   p.items(order.lines, imgs);
   p.line(false, 3);
   p.row('المجموع', money(order.total), 28, 700, 700, true);
-  if (order.note) { p.gap(4); p.wrap(`ملاحظة: ${order.note}`, 20, 700); }
+  if (order.note) { p.gap(4); p.wrap(`ملاحظة: ${order.note}`, 25, 700); }
 
   p.line(true, 1);
-  p.row('التاريخ', fmtDate(order.createdAt), 18);
-  p.row('وقت الطلب', fmtTime(order.createdAt), 18);
+  p.row('التاريخ', fmtDate(order.createdAt), 24, 700, 700);
+  p.row('وقت الطلب', fmtTime(order.createdAt), 24, 700, 700);
   if (order.mode === 'takeaway') {
-    if (order.customer && order.customer.phone) p.row('رقم الزبون', iso(order.customer.phone), 20, 400, 700);
-    p.row('وقت التسليم', order.dueTime ? fmtTime(order.dueTime) : 'فوراً', 20, 400, 700);
+    if (order.customer && order.customer.phone) p.row('رقم الزبون', iso(order.customer.phone), 26, 700, 700);
+    p.row('وقت التسليم', order.dueTime ? fmtTime(order.dueTime) : 'فوراً', 26, 700, 700);
     if (order.fulfil === 'delivery' && order.customer && order.customer.address) {
-      p.wrap(`العنوان: ${order.customer.address}`, 18);
+      p.wrap(`العنوان: ${order.customer.address}`, 24, 700);
     }
   }
   if (order.debt) {
     p.gap(4);
     p.bar(`دين · ${order.debt.name}`, 21);
-    if (order.debt.phone) p.row('هاتف المدين', iso(order.debt.phone), 17);
-    p.row('تاريخ الدين', fmtDate(order.debt.date), 17);
+    if (order.debt.phone) p.row('هاتف المدين', iso(order.debt.phone), 23, 700, 700);
+    p.row('تاريخ الدين', fmtDate(order.debt.date), 23, 700, 700);
   }
 
   footer(p, settings);
