@@ -1,5 +1,5 @@
 // Offline cache: the cashier keeps working without internet.
-const VERSION = 'pos-v17';
+const VERSION = 'pos-v18';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/pos.css',
   'js/app.js', 'js/store.js', 'js/printer.js', 'js/receipt.js', 'js/data.js', 'js/icons.js', 'js/util.js',
@@ -8,7 +8,7 @@ const SHELL = [
   'fonts/ruqaa.ttf',
   'img/shish-kebab.webp', 'img/nus-kebab.webp', 'img/muhayyar-kebab.webp', 'img/nafar-kebab.webp',
   'img/nus-kilo-kebab.webp', 'img/kilo-kebab.webp', 'img/laban.webp',
-  'img/scene-courtyard-480.webp', 'img/scene-terrace-480.webp', 'img/sadu-band.webp', 'img/sadu-band-h.webp', 'img/paper.webp',
+  'img/scene-courtyard-480.webp', 'img/scene-terrace-480.webp', 'img/sadu-band.webp', 'img/sadu-band-h.webp', 'img/paper.webp', 'img/receipt-band.png',
   'img/icon-192.png', 'img/icon-512.png',
 ];
 

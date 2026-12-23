@@ -7,7 +7,50 @@ const iso = (t) => `\u2066${t}\u2069`;
 const FONT = 'Plex, Tahoma, sans-serif';
 const RUQAA = 'Ruqaa, serif';
 
+// Sadu band around the receipt (1-bit tile, 32 dots = 4mm wide)
+let BAND = null;
+async function loadBand() {
+  if (BAND) return;
+  const im = new Image();
+  im.src = 'img/receipt-band.png';
+  await im.decode();
+  BAND = im;
+}
+const BW = 32, BGAP = 6;
+const framed = (settings) => settings.frame !== false && !!BAND;
+function start(settings) {
+  const W = dots(settings.paper);
+  return framed(settings) ? pen(W - 2 * (BW + BGAP), W) : pen(W);
+}
+function finish(p, settings) {
+  const c = p.done();
+  if (!framed(settings)) return c;
+  const W = c.width + 2 * (BW + BGAP);
+  const H = c.height + 2 * (BW + BGAP);
+  const out = document.createElement('canvas');
+  out.width = W; out.height = H;
+  const g = out.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.drawImage(c, BW + BGAP, BW + BGAP);
+  // sides: the band repeated downwards (right side mirrored)
+  for (let y = 0; y < H; y += BAND.height) {
+    g.drawImage(BAND, 0, y);
+    g.save(); g.translate(W, y); g.scale(-1, 1); g.drawImage(BAND, 0, 0); g.restore();
+  }
+  // top and bottom: the band turned sideways, between the two sides
+  g.save();
+  g.beginPath(); g.rect(BW, 0, W - 2 * BW, H); g.clip();
+  for (let x = BW; x < W - BW; x += BAND.height) {
+    g.save(); g.translate(x, BW); g.rotate(-Math.PI / 2); g.drawImage(BAND, 0, 0); g.restore();
+    g.save(); g.translate(x + BAND.height, H - BW); g.rotate(Math.PI / 2); g.drawImage(BAND, 0, 0); g.restore();
+  }
+  g.restore();
+  return out;
+}
+
 export async function fontsReady() {
+  try { await loadBand(); } catch {}
   try {
     await Promise.all([
       document.fonts.load(`700 40px ${RUQAA}`, 'حجي'),
@@ -17,7 +60,7 @@ export async function fontsReady() {
   } catch {}
 }
 
-function pen(width) {
+function pen(width, scaleWidth = width) {
   const c = document.createElement('canvas');
   c.width = width; c.height = 4000;
   const g = c.getContext('2d');
@@ -26,7 +69,7 @@ function pen(width) {
   g.textBaseline = 'alphabetic';
   g.direction = 'rtl';
   const W = width, M = Math.round(width * 0.015); // margin
-  const s = width / 384; // scale from the 58mm layout
+  const s = scaleWidth / 384; // scale from the 58mm layout (text keeps its size inside the frame)
   let y = Math.round(10 * s);
 
   // thermal heads print thin strokes faintly: body text is never lighter than semi-bold
@@ -120,7 +163,7 @@ function pen(width) {
       for (const l of lines) {
         const amt = money(l.amount ?? l.price * l.qty);
         const img = imgs.get(l.id);
-        const T = Math.round(150 * s), gp = Math.round(12 * s);
+        const T = Math.round(Math.min(150 * s, W * 0.4)), gp = Math.round(12 * s);
         const x = img ? W - M - T - gp : W - M;
         const room = x - M;
         const top = y + Math.round(10 * s);
@@ -286,7 +329,7 @@ export async function loadImages(lines, srcOf) {
 }
 
 export function renderOrder(order, settings, imgs) {
-  const p = pen(dots(settings.paper));
+  const p = start(settings);
   header(p, settings);
   if (order.mode === 'hall') p.bar(`صالة · طاولة ${order.table}`, 24);
   else p.bar(`سفري · ${order.fulfil === 'delivery' ? 'دلفري' : 'استلام من المطعم'}`, 23);
@@ -317,11 +360,11 @@ export function renderOrder(order, settings, imgs) {
   }
 
   footer(p, settings);
-  return p.done();
+  return finish(p, settings);
 }
 
 export function renderSummary(day, stats, settings) {
-  const p = pen(dots(settings.paper));
+  const p = start(settings);
   header(p, settings);
   p.bar(`موجز اليوم · ${fmtDate(new Date(day + 'T12:00:00').getTime())}`, 22);
   p.row('عدد الطلبات', String(stats.count), 20, 400, 700);
@@ -336,14 +379,14 @@ export function renderSummary(day, stats, settings) {
   p.row('المقبوض نقداً', money(stats.total - stats.debt), 20, 600, 700, true);
   p.gap(6);
   p.center(`طُبع ${fmtDate(Date.now())} ${fmtTime(Date.now())}`, 14);
-  return p.done();
+  return finish(p, settings);
 }
 
 export function renderTest(settings) {
-  const p = pen(dots(settings.paper));
+  const p = start(settings);
   header(p, settings);
   p.bar('تجربة الطابعة', 22);
   p.wrap('الطابعة متصلة وتعمل بشكل صحيح ✓', 20, 600, 'center');
   p.row('عرض الورق', iso(`${settings.paper}mm`), 18);
-  return p.done();
+  return finish(p, settings);
 }
