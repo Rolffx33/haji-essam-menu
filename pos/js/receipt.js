@@ -120,7 +120,7 @@ function pen(width) {
       for (const l of lines) {
         const amt = money(l.amount ?? l.price * l.qty);
         const img = imgs.get(l.id);
-        const T = Math.round(118 * s), gp = Math.round(12 * s);
+        const T = Math.round(150 * s), gp = Math.round(12 * s);
         const x = img ? W - M - T - gp : W - M;
         const room = x - M;
         const top = y + Math.round(10 * s);
@@ -130,71 +130,12 @@ function pen(width) {
         const h1 = Math.round(px * s * 1.25), h2 = Math.round(32 * s * 1.2);
         const rowH = Math.max(img ? T : 0, h1 + h2 + Math.round(6 * s));
         const t0 = top + Math.round((rowH - h1 - h2) / 2);
-        if (img && img.icon) api.icon(img.icon, img.n || 1, W - M - T, top, T);
-        else if (img) api.thumb(img, W - M - T, top, T);
+        if (img) api.thumb(img, W - M - T, top, T);
         g.textAlign = 'right'; g.fillText(label, x, t0 + Math.round(px * s));
         font(32, 700);
         g.direction = 'ltr'; g.textAlign = 'right'; g.fillText(amt, x, t0 + h1 + Math.round(32 * s)); g.direction = 'rtl';
         y = top + rowH + Math.round(6 * s);
       }
-    },
-    // Clear line drawings for the restaurant's own dishes: thick strokes that print sharp on thermal paper.
-    icon(kind, n, x0, y0, S) {
-      const lw = Math.max(2, Math.round(S * 0.045));
-      g.save();
-      g.translate(x0, y0);
-      g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round';
-      g.strokeStyle = '#000'; g.fillStyle = '#000';
-      // one kebab skewer: thin stick, thick black meat with white grill marks
-      const skewer = (ax, ay, bx, by, thick) => {
-        g.lineWidth = lw * 0.8;
-        g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
-        const mx = ax + (bx - ax) * 0.17, my = ay + (by - ay) * 0.17;
-        const nx = ax + (bx - ax) * 0.88, ny = ay + (by - ay) * 0.88;
-        g.lineWidth = thick; g.beginPath(); g.moveTo(mx, my); g.lineTo(nx, ny); g.stroke();
-        g.strokeStyle = '#fff'; g.lineWidth = Math.max(1, lw * 0.5);
-        const len = Math.hypot(nx - mx, ny - my), ux = (nx - mx) / len, uy = (ny - my) / len;
-        for (let t = 0.18; t < 0.95; t += 0.2) {
-          const cx = mx + (nx - mx) * t, cy = my + (ny - my) * t;
-          g.beginPath();
-          g.moveTo(cx - uy * thick * 0.42 - ux * thick * 0.15, cy + ux * thick * 0.42 - uy * thick * 0.15);
-          g.lineTo(cx + uy * thick * 0.42 + ux * thick * 0.15, cy - ux * thick * 0.42 + uy * thick * 0.15);
-          g.stroke();
-        }
-        g.strokeStyle = '#000'; g.lineWidth = lw;
-      };
-      const row = (k, cx, cy, w, h, thick) => {
-        for (let i = 0; i < k; i++) {
-          const yy = cy - h / 2 + (k === 1 ? h / 2 : (h * i) / (k - 1));
-          skewer(cx - w / 2, yy + thick * 0.35, cx + w / 2, yy - thick * 0.35, thick);
-        }
-      };
-      if (kind === 'skewer') {
-        skewer(S * 0.1, S * 0.9, S * 0.9, S * 0.1, S * 0.2);
-      } else if (kind === 'plate') {
-        g.beginPath(); g.ellipse(S / 2, S / 2, S * 0.47, S * 0.36, 0, 0, Math.PI * 2); g.stroke();
-        g.lineWidth = lw * 0.6;
-        g.beginPath(); g.ellipse(S / 2, S / 2, S * 0.39, S * 0.28, 0, 0, Math.PI * 2); g.stroke();
-        g.lineWidth = lw;
-        row(n, S / 2, S / 2, S * 0.64, S * (n > 3 ? 0.33 : n > 2 ? 0.27 : 0.17), S * (n > 3 ? 0.062 : n > 2 ? 0.072 : 0.09));
-      } else if (kind === 'tray') {
-        const x = S * 0.08, y = S * 0.2, w = S * 0.84, h = S * 0.6;
-        g.beginPath(); g.roundRect(x, y, w, h, S * 0.08); g.stroke();
-        g.beginPath(); g.moveTo(x - S * 0.06, S * 0.42); g.lineTo(x - S * 0.06, S * 0.58); g.stroke();
-        g.beginPath(); g.moveTo(x + w + S * 0.06, S * 0.42); g.lineTo(x + w + S * 0.06, S * 0.58); g.stroke();
-        row(n, S / 2, S / 2, S * 0.7, S * 0.38, S * (n > 4 ? 0.06 : 0.075));
-      } else if (kind === 'cup') {
-        g.beginPath();
-        g.moveTo(S * 0.26, S * 0.18); g.lineTo(S * 0.33, S * 0.9); g.lineTo(S * 0.67, S * 0.9); g.lineTo(S * 0.74, S * 0.18);
-        g.stroke();
-        g.beginPath(); g.ellipse(S / 2, S * 0.18, S * 0.24, S * 0.05, 0, 0, Math.PI * 2); g.stroke();
-        g.lineWidth = lw * 0.7;
-        g.beginPath(); g.moveTo(S * 0.285, S * 0.36); g.quadraticCurveTo(S / 2, S * 0.42, S * 0.715, S * 0.36); g.stroke();
-        g.lineWidth = lw;
-        g.beginPath(); g.moveTo(S * 0.56, S * 0.62); g.lineTo(S * 0.66, S * 0.02); g.lineTo(S * 0.8, S * 0.02); g.stroke();
-        for (const [bx, by] of [[0.42, 0.55], [0.5, 0.72], [0.44, 0.8]]) { g.beginPath(); g.arc(S * bx, S * by, S * 0.025, 0, 7); g.fill(); }
-      }
-      g.restore();
     },
     // a dish picture, turned into black dots (Floyd–Steinberg) so a thermal head can print it
     thumb(img, x, y0, size) {
@@ -209,23 +150,24 @@ function pen(width) {
       tg.drawImage(img, b.x, b.y, b.w, b.h, (size - w) / 2, (size - hh) / 2, w, hh);
       const d = tg.getImageData(0, 0, size, size), a = d.data;
       const n = size * size;
-      // grey levels; background and faint watercolour edges count as white
-      const L = new Float32Array(n);
+      // grey levels; the transparent background and the faint paint splash stay white
+      const L = new Float32Array(n), bg = new Uint8Array(n);
+      const hist = [];
       for (let i = 0; i < n; i++) {
         const v = a[i * 4] * 0.299 + a[i * 4 + 1] * 0.587 + a[i * 4 + 2] * 0.114;
-        L[i] = a[i * 4 + 3] < 230 || v > 235 ? 255 : v;
+        if (a[i * 4 + 3] < 200 || v > 238) { bg[i] = 1; L[i] = 255; } else { L[i] = v; hist.push(v); }
       }
-      // where the picture is solid (not the soft paint splash around the dish)
-      const solid = new Uint8Array(n);
-      for (let i = 0; i < n; i++) solid[i] = a[i * 4 + 3] >= 230 && L[i] < 235 ? 1 : 0;
-      const inside = (X, Y) => {
-        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-          const Xx = X + dx, Yy = Y + dy;
-          if (Xx < 0 || Yy < 0 || Xx >= size || Yy >= size || !solid[Yy * size + Xx]) return false;
-        }
-        return true;
-      };
-      // soften, so outlines follow shapes and not paint grain
+      // stretch the dish's own range (5%..97%) to full black..white, then lift the mid-tones,
+      // because thermal dots spread and darken the print
+      hist.sort((p, q) => p - q);
+      const lo = hist.length ? hist[Math.floor(hist.length * 0.05)] : 0;
+      const hi = hist.length ? hist[Math.floor(hist.length * 0.97)] : 255;
+      for (let i = 0; i < n; i++) {
+        if (bg[i]) continue;
+        const t = Math.min(1, Math.max(0, (L[i] - lo) / Math.max(1, hi - lo)));
+        L[i] = 255 * Math.pow(t, 0.7);
+      }
+      // sharpen edges so shapes read at small size
       const B = new Float32Array(n);
       for (let yy = 0; yy < size; yy++) for (let xx = 0; xx < size; xx++) {
         let t = 0, c = 0;
@@ -235,20 +177,16 @@ function pen(width) {
         }
         B[yy * size + xx] = t / c;
       }
-      // line drawing: clear outlines (edges) + light, even shading (ordered dots) on dark parts only
-      const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-      const at = (X, Y) => B[Math.min(size - 1, Math.max(0, Y)) * size + Math.min(size - 1, Math.max(0, X))];
+      for (let i = 0; i < n; i++) if (!bg[i]) L[i] = L[i] + 0.9 * (L[i] - B[i]);
+      // Atkinson dithering: crisp and light, suits thermal printers
       for (let yy = 0; yy < size; yy++) for (let xx = 0; xx < size; xx++) {
-        const gx = at(xx + 1, yy - 1) + 2 * at(xx + 1, yy) + at(xx + 1, yy + 1) - at(xx - 1, yy - 1) - 2 * at(xx - 1, yy) - at(xx - 1, yy + 1);
-        const gy = at(xx - 1, yy + 1) + 2 * at(xx, yy + 1) + at(xx + 1, yy + 1) - at(xx - 1, yy - 1) - 2 * at(xx, yy - 1) - at(xx + 1, yy - 1);
-        const edge = Math.hypot(gx, gy) > 150 && inside(xx, yy);
-        const dark = (255 - B[yy * size + xx]) / 255; // 0 white .. 1 black
-        const shade = Math.max(0, dark - 0.45) * 0.9; // only the darker half, at most ~half the dots
-        const dot = shade * 16 > bayer[(yy & 3) * 4 + (xx & 3)] + 0.5;
-        const v = edge || dot ? 0 : 255;
-        const i = yy * size + xx;
-        a[i * 4] = a[i * 4 + 1] = a[i * 4 + 2] = v; a[i * 4 + 3] = 255;
+        const i = yy * size + xx, old = L[i], nv = old < 128 ? 0 : 255, e = (old - nv) / 8;
+        L[i] = nv;
+        if (bg[i]) continue;
+        const add = (X, Y) => { if (X >= 0 && X < size && Y < size) { const k = Y * size + X; if (!bg[k]) L[k] += e; } };
+        add(xx + 1, yy); add(xx + 2, yy); add(xx - 1, yy + 1); add(xx, yy + 1); add(xx + 1, yy + 1); add(xx, yy + 2);
       }
+      for (let i = 0; i < n; i++) { a[i * 4] = a[i * 4 + 1] = a[i * 4 + 2] = L[i]; a[i * 4 + 3] = 255; }
       g.putImageData(d, Math.round(x), Math.round(y0));
     },
     items(lines, imgs) {
@@ -270,8 +208,7 @@ function pen(width) {
         while (g.measureText(label).width > room && label.length > 3) label = label.slice(0, -1);
         const top = y + Math.round(8 * s);
         const rowH = Math.max(T, Math.round(36 * s * 1.25));
-        if (img && img.icon) api.icon(img.icon, img.n || 1, W - M - T, top, T);
-        else if (img) api.thumb(img, W - M - T, top, T);
+        if (img) api.thumb(img, W - M - T, top, T);
         // text sits on the middle of the picture
         const base = top + Math.round(rowH / 2 + px * s * 0.35);
         g.textAlign = 'right'; g.fillText(label, W - M - T - gapT, base);
@@ -329,17 +266,9 @@ function bounds(img) {
 
 // Load the dish pictures of an order: Map(item id -> loaded <img>). Missing ones are skipped.
 const imgCache = new Map();
-// Built-in drawings for the restaurant's dishes (by menu id); other items use their photo.
-const ICONS = {
-  shish: { icon: 'skewer' }, shishkilo: { icon: 'skewer' },
-  nus: { icon: 'plate', n: 2 }, muhayyar: { icon: 'plate', n: 3 }, nafar: { icon: 'plate', n: 4 },
-  nuskilo: { icon: 'tray', n: 4 }, kilo: { icon: 'tray', n: 6 },
-  laban: { icon: 'cup' },
-};
 export async function loadImages(lines, srcOf) {
   const out = new Map();
   await Promise.all(lines.map(async (l) => {
-    if (ICONS[l.id]) { out.set(l.id, ICONS[l.id]); return; }
     const src = srcOf(l.id);
     if (!src) return;
     try {
