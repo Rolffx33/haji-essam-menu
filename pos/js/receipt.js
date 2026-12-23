@@ -354,7 +354,7 @@ export function renderOrder(order, settings, imgs) {
   p.line(false, 2);
   p.items(order.lines, imgs);
   p.line(false, 3);
-  p.row('المجموع', money(order.total), 28, 700, 700, true);
+  p.row('المجموع', money(order.total), 24, 700, 700, true);
   if (order.note) { p.gap(4); p.wrap(`ملاحظة: ${order.note}`, 22, 700); }
 
   p.line(true, 1);
